@@ -24,14 +24,43 @@ Knowledge-only agent skills from pgEdge, shipped as the
 - Record each user-visible change in `CHANGELOG.md` under the next
   version, in one or two lines written for the user.
 
+## Architecture
+
+| Path | Holds |
+| --- | --- |
+| `plugins/pgedge-postgres/skills/<skill>/SKILL.md` | The skill's entry point: frontmatter, when to use it, the rule index link |
+| `plugins/pgedge-postgres/skills/<skill>/references/` | One rule per file, plus the generated `_sections.md` index |
+| `plugins/pgedge-postgres/skills/<skill>/SOURCES.md` | The sources behind each rule |
+| `plugins/pgedge-postgres/.claude-plugin/`, `.codex-plugin/` | Plugin manifests |
+| `.claude-plugin/`, `.agents/plugins/`, `.cursor-plugin/` | Marketplace catalogs and the Cursor manifest |
+| `scripts/` | `check_repo.py` (repository checker) and `gen_sections.py` (rule indexes) |
+| `docs/spock-doc-bugs.md` | Every place a pgEdge doc disagrees with source |
+
 ## Commands
 
 | Command | Runs |
 | --- | --- |
 | `make test` | The checker's tests, the real-repo check and the workflow guards |
-| `make lint` | The repository checker, then markdownlint on every Markdown file |
+| `make coverage` | The tests under coverage, failing below 75% |
+| `make lint` | The repository checker, markdownlint, ruff, pyright (strict) and interrogate |
 | `make check` | The repository checker alone |
 | `make sections` | Regenerate each skill's rule index from its rules |
+| `make build` | `sections` then `check`: what a release ships |
+| `make clean` | Remove caches and coverage output |
 
 Run `make test` and `make lint` before every commit. Never trim their
-output.
+output. CI also fails if `make sections` changes any file.
+
+## Testing
+
+- `tests/` uses the standard library `unittest`; the scripts import
+  nothing outside it, because they run under `python3 -I`.
+- Rule content has no automated test of correctness. Check facts
+  against source with the `postgres-expert` agent before merging.
+
+## Agents
+
+`.claude/agents/` holds `postgres-expert` (fact checks),
+`documentation-writer` (rule format), `python-expert` (tooling) and
+`security-auditor` (rules and workflows). Specs go in
+`.claude/specs/`, plans in `.claude/plans/`.
