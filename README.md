@@ -1,4 +1,6 @@
-# pgEdge Agent Skills
+# pgEdge Agent Handbook
+
+[![CI](https://github.com/AntTheLimey/pgedge-agent-handbook/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/AntTheLimey/pgedge-agent-handbook/actions/workflows/ci.yml)
 
 Agent skills from pgEdge that teach a coding agent to write Postgres
 that holds on a single node and on a pgEdge multi-master cluster. The
