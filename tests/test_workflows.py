@@ -7,9 +7,13 @@ WORKFLOWS = Path(__file__).resolve().parent.parent / ".github" / "workflows"
 
 
 class WorkflowTest(unittest.TestCase):
-    def test_workflows_run_the_gates(self):
+    """Checks the workflow files for the gate commands."""
+
+    def test_workflows_run_the_gates(self) -> None:
+        """Each workflow contains its gate commands."""
         cases = [
-            ("ci.yml", "make test"),
+            ("ci.yml", "make coverage"),
+            ("ci.yml", "make sections"),
             ("ci.yml", "make lint"),
             ("ci.yml", "github.base_ref == 'release'"),
             ("release.yml", 'check_repo.py --tag "$GITHUB_REF_NAME"'),
@@ -21,7 +25,8 @@ class WorkflowTest(unittest.TestCase):
             with self.subTest(workflow=name, needle=needle):
                 self.assertIn(needle, (WORKFLOWS / name).read_text())
 
-    def test_release_push_is_never_forced(self):
+    def test_release_push_is_never_forced(self) -> None:
+        """The release push cannot overwrite the release branch."""
         text = (WORKFLOWS / "release.yml").read_text()
         self.assertNotIn("--force", text)
         self.assertNotIn("+$GITHUB_SHA", text)

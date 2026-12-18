@@ -1,0 +1,5 @@
+# Lint only tracked files. SECURITY.md ships verbatim from the pgEdge
+# template, bare URLs included.
+gitignore: true
+ignores:
+    - "SECURITY.md"
