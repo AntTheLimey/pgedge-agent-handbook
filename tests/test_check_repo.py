@@ -164,6 +164,51 @@ class CheckRepoTest(unittest.TestCase):
         readme.write_text(text + "\nnpx skills add 'o/r#v9.9.9'\n")
         self.assertProblem("README.md: pins 'v9.9.9'", self.repo.problems())
 
+    def test_readme_prerelease_pin(self) -> None:
+        """A prerelease pin is compared whole, not cut at the patch number."""
+        repo = self.repo
+        for rel in check_repo.PLUGIN_MANIFESTS:
+            repo.edit_json(
+                rel, lambda d: d.__setitem__("version", "0.2.0-rc.1")
+            )
+        for rel in check_repo.MARKETPLACES:
+            repo.edit_json(
+                rel,
+                lambda d: d["plugins"][0]["source"].__setitem__(
+                    "ref", "v0.2.0-rc.1"
+                ),
+            )
+        pyproject = repo.dir / "pyproject.toml"
+        pyproject.write_text(
+            re.sub(
+                r'^version = ".*"$',
+                'version = "0.2.0-rc.1"',
+                pyproject.read_text(),
+                flags=re.M,
+            )
+        )
+        readme = repo.dir / "README.md"
+        readme.write_text(
+            re.sub(r"#v\d+\.\d+\.\d+", "#v0.2.0-rc.1", readme.read_text())
+            + "\nSee [docs](https://example.com/page#v1.2.3).\n"
+        )
+        self.assertEqual(repo.problems(), [])
+
+    def test_pyproject_version_in_project_table(self) -> None:
+        """Only [project] version counts, and a trailing comment is fine."""
+        path = self.repo.dir / "pyproject.toml"
+        text = path.read_text()
+        version = re.search(r'^version = "(.*)"$', text, re.M)
+        assert version is not None
+        path.write_text(
+            '[tool.other]\nversion = "9.9.9"\n\n'
+            + text.replace(
+                f'version = "{version.group(1)}"',
+                f'version = "{version.group(1)}"  # kept in step',
+            )
+        )
+        self.assertEqual(self.repo.problems(), [])
+
     def test_pyproject_version_matches(self) -> None:
         """A pyproject version that differs from the manifests is reported."""
         path = self.repo.dir / "pyproject.toml"

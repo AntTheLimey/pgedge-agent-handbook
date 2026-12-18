@@ -13,7 +13,7 @@ class WorkflowTest(unittest.TestCase):
         """Each workflow contains its gate commands."""
         cases = [
             ("ci.yml", "make coverage"),
-            ("ci.yml", "make sections"),
+            ("ci.yml", "gen_sections.py --check"),
             ("ci.yml", "make lint"),
             ("ci.yml", "github.base_ref == 'release'"),
             ("release.yml", 'check_repo.py --tag "$GITHUB_REF_NAME"'),

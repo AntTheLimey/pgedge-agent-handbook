@@ -46,8 +46,14 @@ FENCE_LANGUAGES = {
 SKILL_MD_MAX = 6 * 1024
 REFERENCE_MAX = 25 * 1024
 LINK_RE = re.compile(r"\]\(([^)#\s]+)(#[^)]*)?\)")
-README_PIN = re.compile(r"#(v\d+\.\d+\.\d+)")
-PYPROJECT_VERSION = re.compile(r'^version = "([^"]*)"$', re.M)
+# Only install commands pin a version; a URL anchor is not a pin.
+README_PIN = re.compile(
+    r"skills add '?[^\s'#]+#(v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)'?"
+)
+PROJECT_TABLE = re.compile(r"^\[project\]\s*$(.*?)(?=^\[|\Z)", re.M | re.S)
+PYPROJECT_VERSION = re.compile(
+    r"""^version\s*=\s*["']([^"']*)["']\s*(?:#.*)?$""", re.M
+)
 SHELL_FENCES = {
     "bash",
     "sh",
@@ -190,7 +196,8 @@ def check_version_copies(
                 )
     pyproject = root / "pyproject.toml"
     if pyproject.exists():
-        found = PYPROJECT_VERSION.search(pyproject.read_text())
+        table = PROJECT_TABLE.search(pyproject.read_text())
+        found = table and PYPROJECT_VERSION.search(table.group(1))
         if found is None or found.group(1) != version:
             problems.append(f"pyproject.toml: version must be {version!r}")
 

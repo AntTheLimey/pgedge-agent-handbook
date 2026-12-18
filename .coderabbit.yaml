@@ -3,10 +3,10 @@ language: "en-US"
 reviews:
     auto_review:
         enabled: true
-        incremental: true
+        auto_incremental_review: true
+        drafts: false
         base_branches:
             - main
-    drafts: false
     high_level_summary: false
     poem: false
     sequence_diagrams: false

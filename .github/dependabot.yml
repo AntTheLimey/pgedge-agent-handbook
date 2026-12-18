@@ -4,3 +4,10 @@ updates:
       directory: "/"
       schedule:
           interval: "weekly"
+
+    # Lint and test tools. Keep ruff equal to the rev in
+    # .pre-commit-config.yaml when bumping it.
+    - package-ecosystem: "pip"
+      directory: "/"
+      schedule:
+          interval: "weekly"
