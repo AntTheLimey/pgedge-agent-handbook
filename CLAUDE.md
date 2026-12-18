@@ -47,6 +47,8 @@ Knowledge-only agent skills from pgEdge, shipped as the
 | `make sections` | Regenerate each skill's rule index from its rules |
 | `make build` | `sections` then `check`: what a release ships |
 | `make clean` | Remove caches and coverage output |
+| `make evals` | Regenerate `evals/cases/` from `scripts/eval_cases.py` |
+| `python3 -I scripts/run_evals.py [flags]` | Run the agent eval suite with and without the plugin (costs money; see Testing) |
 
 Run `make test` and `make lint` before every commit. Never trim their
 output. CI also fails if `make sections` changes any file.
@@ -57,6 +59,13 @@ output. CI also fails if `make sections` changes any file.
   nothing outside it, because they run under `python3 -I`.
 - Rule content has no automated test of correctness. Check facts
   against source with the `postgres-expert` agent before merging.
+- `evals/cases/` measures whether the skills change what an agent does:
+  `claude plugin eval` runs each case with and without the plugin and
+  reports the score difference. Edit cases in `scripts/eval_cases.py`,
+  never the generated files. The suite lives outside the plugin so it
+  never ships; `run_evals.py` copies both into a temporary folder. A
+  full run (24 cases, 3 runs per arm, Sonnet) costs about $10; raw
+  results go to the gitignored `evals/results/`.
 
 ## Agents
 

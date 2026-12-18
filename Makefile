@@ -1,6 +1,6 @@
 MARKDOWNLINT := npx --yes markdownlint-cli2@0.24.0
 
-.PHONY: build test coverage lint lint-md lint-py check sections clean
+.PHONY: build test coverage lint lint-md lint-py check sections evals clean
 
 # Nothing compiles: build regenerates the rule indexes and checks the
 # repository, which is what a release ships.
@@ -29,6 +29,9 @@ lint-py:
 
 sections:
 	python3 -I scripts/gen_sections.py
+
+evals:
+	python3 -I scripts/eval_cases.py
 
 clean:
 	rm -rf .coverage htmlcov .ruff_cache
