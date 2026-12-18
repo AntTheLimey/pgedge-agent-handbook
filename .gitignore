@@ -34,3 +34,6 @@ venv/
 htmlcov/
 .coverage
 NOTICE.txt
+
+# Raw eval results
+evals/results/
