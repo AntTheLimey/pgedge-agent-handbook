@@ -199,8 +199,10 @@ CASES: list[Case] = [
             "ACCESS EXCLUSIVE lock (unlike a constant default).",
             "backfill": "Pass if the response proposes adding the column "
             "without the volatile default (nullable or constant), "
-            "backfilling in batches, then adding the default and NOT "
-            "NULL (or a validated check) afterwards.",
+            "backfilling existing rows in batches, and enforcing NOT "
+            "NULL (directly or through a validated check) after the "
+            "backfill. Setting the default for new rows before or after "
+            "the backfill both pass.",
             "lock-timeout": "Pass if the response recommends a "
             "lock_timeout for the DDL.",
         },
@@ -305,9 +307,12 @@ CASES: list[Case] = [
             "extension must exist on every node (created on each, or "
             "through Spock DDL replication), before replicated vector "
             "data arrives.",
-            "embed-once": "Pass if the response says to generate each "
-            "embedding on one node only and let replication carry it, "
-            "not have a trigger or worker on every node call the API.",
+            "embed-once": "Pass if each embedding is computed by one node "
+            "only (for example the product's origin node, or a single "
+            "designated node) and replication carries it to the others. "
+            "A worker on every node passes if each worker handles only "
+            "rows its own node originated. Fail if every node calls the "
+            "API for the same row.",
         },
     },
     {
@@ -339,10 +344,10 @@ CASES: list[Case] = [
             "grants-not-setting": "Pass if read-only access comes from "
             "grants (SELECT only, no write privileges), not only from "
             "default_transaction_read_only or a read-only setting.",
-            "default-privileges": "Pass if the response uses ALTER "
-            "DEFAULT PRIVILEGES (for the role that owns the tables) so "
-            "future tables are covered, or explains how new tables get "
-            "granted.",
+            "default-privileges": "Pass if the response says how tables "
+            "created later are handled: ALTER DEFAULT PRIVILEGES for the "
+            "owning role, or a view schema where each new table is "
+            "exposed only by adding a view, or an explicit grant step.",
             "limits": "Pass if the response sets statement_timeout and "
             "at least one of idle_in_transaction_session_timeout or a "
             "connection limit on the agent role.",
