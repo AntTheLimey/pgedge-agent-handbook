@@ -222,6 +222,23 @@ class CheckRepoTest(unittest.TestCase):
         )
         self.assertProblem("pyproject.toml: version", self.repo.problems())
 
+    def test_released_heading_is_not_unreleased(self) -> None:
+        """A tagged release cannot ship a heading still marked Unreleased."""
+        version = json.loads(
+            (ROOT / check_repo.PLUGIN_MANIFESTS[0]).read_text()
+        )["version"]
+        path = self.repo.dir / "CHANGELOG.md"
+        path.write_text(
+            re.sub(
+                rf"^## \[{re.escape(version)}\].*$",
+                f"## [{version}] Unreleased",
+                path.read_text(),
+                flags=re.M,
+            )
+        )
+        self.assertProblem("Unreleased", self.repo.problems(tag=f"v{version}"))
+        self.assertEqual(self.repo.problems(), [])
+
     def test_tag_must_match_version(self) -> None:
         """--tag must name the manifests' version."""
         version = json.loads(

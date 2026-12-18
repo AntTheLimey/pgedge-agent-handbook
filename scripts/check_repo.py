@@ -208,9 +208,14 @@ def check_changelog(root: Path, version: str, problems: list[str]) -> None:
     if not path.is_file():
         problems.append("CHANGELOG.md: missing")
         return
-    heading = re.compile(rf"^## \[{re.escape(version)}\]( |$)", re.M)
-    if not heading.search(path.read_text()):
+    heading = re.compile(rf"^## \[{re.escape(version)}\]( .*)?$", re.M)
+    found = heading.search(path.read_text())
+    if not found:
         problems.append(f"CHANGELOG.md: no '## [{version}]' heading")
+    elif "unreleased" in found.group(0).lower():
+        problems.append(
+            f"CHANGELOG.md: '## [{version}]' is still marked Unreleased"
+        )
 
 
 def frontmatter(text: str) -> dict[str, str] | None:
