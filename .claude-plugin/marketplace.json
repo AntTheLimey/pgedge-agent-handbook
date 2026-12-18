@@ -1,0 +1,19 @@
+{
+    "name": "pgedge-agent-handbook",
+    "description": "pgEdge agent skills: Postgres knowledge for coding agents.",
+    "owner": {
+        "name": "pgEdge, Inc.",
+        "url": "https://www.pgedge.com"
+    },
+    "plugins": [
+        {
+            "name": "pgedge-postgres",
+            "source": {
+                "source": "git-subdir",
+                "url": "https://github.com/AntTheLimey/pgedge-agent-handbook.git",
+                "path": "plugins/pgedge-postgres",
+                "ref": "v0.1.0"
+            }
+        }
+    ]
+}

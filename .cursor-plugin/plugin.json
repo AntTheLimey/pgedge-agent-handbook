@@ -1,0 +1,14 @@
+{
+    "name": "pgedge-postgres",
+    "description": "Postgres knowledge for coding agents from pgEdge: schema, query, migration and AI practice that holds on a single node and on a multi-master cluster.",
+    "version": "0.1.0",
+    "author": {
+        "name": "pgEdge, Inc."
+    },
+    "homepage": "https://github.com/AntTheLimey/pgedge-agent-handbook",
+    "repository": "https://github.com/AntTheLimey/pgedge-agent-handbook",
+    "license": "PostgreSQL",
+    "keywords": ["postgres", "postgresql", "pgedge", "spock", "multi-master", "pgvector", "database"],
+    "logo": "plugins/pgedge-postgres/assets/pgedge-icon.png",
+    "skills": "./plugins/pgedge-postgres/skills"
+}

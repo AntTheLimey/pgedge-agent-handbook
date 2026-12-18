@@ -1,0 +1,25 @@
+name: CI
+
+on:
+    pull_request:
+    push:
+        branches: [main]
+
+permissions:
+    contents: read
+
+jobs:
+    check:
+        runs-on: ubuntu-latest
+        steps:
+            # release moves only by the release workflow's fast-forward.
+            - name: Refuse pull requests into release
+              if: github.event_name == 'pull_request' && github.base_ref == 'release'
+              run: |
+                  echo "::error::Target main. See RELEASING.md."
+                  exit 1
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+            - name: Test
+              run: make test
+            - name: Lint
+              run: make lint

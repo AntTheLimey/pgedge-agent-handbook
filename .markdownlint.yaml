@@ -1,0 +1,9 @@
+# Start strict and relax one rule at a time, each with its reason.
+
+# Line length: tables and rule frontmatter run long, and prose is
+# wrapped at 79 by hand.
+MD013: false
+# First line: SKILL.md and rule files open with YAML frontmatter.
+MD041: false
+# Duplicate headings: rule files repeat section names by design.
+MD024: false

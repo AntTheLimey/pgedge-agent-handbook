@@ -1,0 +1,9 @@
+.DS_Store
+__pycache__/
+node_modules/
+dist/
+.claude/settings.local.json
+
+# Local session notes, never committed
+HANDOFF.md
+EMBARGOED.md
