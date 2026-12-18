@@ -1,0 +1,39 @@
+language: "en-US"
+
+reviews:
+    auto_review:
+        enabled: true
+        incremental: true
+        base_branches:
+            - main
+    drafts: false
+    high_level_summary: false
+    poem: false
+    sequence_diagrams: false
+    related_issues: false
+    related_prs: false
+    path_instructions:
+        - path: "plugins/pgedge-postgres/skills/**/*.md"
+          instructions: >-
+              These are knowledge-only rules read by AI agents. Check that
+              every factual claim about Postgres, Spock or another pgEdge
+              extension is correct and cites a source, that the Avoid and
+              Use examples are valid SQL, and that no shell or install
+              steps appear.
+
+chat:
+    auto_reply: true
+
+tools:
+    gitleaks:
+        enabled: true
+    yamllint:
+        enabled: true
+    markdownlint:
+        enabled: true
+    ruff:
+        enabled: true
+    semgrep:
+        enabled: true
+    actionlint:
+        enabled: true

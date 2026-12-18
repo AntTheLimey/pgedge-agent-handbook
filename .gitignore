@@ -7,3 +7,30 @@ dist/
 # Local session notes, never committed
 HANDOFF.md
 EMBARGOED.md
+REPO_READY_AUDIT.md
+
+# IDE and editor files
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# Secrets
+.env
+.env.local
+.env.*.local
+*.password
+
+# Claude
+CLAUDE.local.md
+
+# Python
+*.py[cod]
+build/
+.venv/
+venv/
+.ruff_cache/
+htmlcov/
+.coverage
+NOTICE.txt
