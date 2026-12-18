@@ -15,7 +15,7 @@ Knowledge-only agent skills from pgEdge, shipped as the
 - Branch from `main` and open a pull request against `main`. Never
   target `release`. Only the release workflow moves it.
 - Never change a version or a marketplace `ref` outside a release pull
-  request. `make test` holds all five copies to one value.
+  request. `make check` holds all seven copies to one value.
 - Skills stay knowledge-only: no shell code blocks, no install steps,
   no links to install scripts or raw files. `make test` enforces it.
 - Each skill is self-contained. No skill reads another skill's files.

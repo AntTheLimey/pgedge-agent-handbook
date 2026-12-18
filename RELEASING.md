@@ -29,21 +29,23 @@ A push to `main` changes none of these.
 
 ## Versions
 
-The plugin version lives in three manifests and two marketplace pins.
-`make test` fails unless all five agree:
+The plugin version lives in seven places. `make check` fails unless
+all seven agree:
 
 - `plugins/pgedge-postgres/.claude-plugin/plugin.json` `version`
 - `plugins/pgedge-postgres/.codex-plugin/plugin.json` `version`
 - `.cursor-plugin/plugin.json` `version`
 - `.claude-plugin/marketplace.json` `ref`, as `vX.Y.Z`
 - `.agents/plugins/marketplace.json` `ref`, as `vX.Y.Z`
+- the install pins in `README.md`, as `#vX.Y.Z`
+- `pyproject.toml` `[project]` `version`
 
 Skills carry no version of their own.
 
 ## Cutting a Release
 
 1. Open a pull request against `main` that sets the new version in all
-   five places and moves the `CHANGELOG.md` entries under
+   seven places and moves the `CHANGELOG.md` entries under
    `## [X.Y.Z]`.
 2. Merge it after review.
 3. Tag the merge commit `vX.Y.Z` and push the tag.
