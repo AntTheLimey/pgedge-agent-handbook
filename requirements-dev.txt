@@ -2,5 +2,5 @@
 # only the standard library.
 coverage==7.13.5
 interrogate==1.7.0
-pyright==1.1.408
+pyright==1.1.414
 ruff==0.15.7
