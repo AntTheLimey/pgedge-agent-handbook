@@ -11,8 +11,12 @@ import gen_sections  # noqa: E402
 
 
 class GenSectionsTest(unittest.TestCase):
-    def test_indexes_are_current(self):
-        self.assertEqual(gen_sections.main(["--root", str(ROOT), "--check"]), 0)
+    """Checks the committed indexes against the generator."""
+
+    def test_indexes_are_current(self) -> None:
+        """--check finds nothing stale."""
+        args = ["--root", str(ROOT), "--check"]
+        self.assertEqual(gen_sections.main(args), 0)
 
 
 if __name__ == "__main__":

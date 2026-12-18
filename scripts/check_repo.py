@@ -12,6 +12,7 @@ import json
 import re
 import sys
 from pathlib import Path
+from typing import Literal, TypedDict, cast
 
 PLUGIN = "pgedge-postgres"
 
@@ -24,7 +25,8 @@ MARKETPLACES = [
     ".claude-plugin/marketplace.json",
     ".agents/plugins/marketplace.json",
 ]
-SHARED_FIELDS = ["name", "version", "description"]
+SharedField = Literal["name", "version", "description"]
+SHARED_FIELDS: list[SharedField] = ["name", "version", "description"]
 
 NAME_RE = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 FENCE_RE = re.compile(r"^\s*(```|~~~)\s*([A-Za-z0-9_+-]*)")
@@ -32,14 +34,33 @@ FENCE_RE = re.compile(r"^\s*(```|~~~)\s*([A-Za-z0-9_+-]*)")
 # Skills.sh audits flag a skill that runs or installs software, or that
 # follows instructions fetched at run time (Snyk E004).
 FENCE_LANGUAGES = {
-    "sql", "text", "ini", "yaml", "json", "python", "typescript", "go",
+    "sql",
+    "text",
+    "ini",
+    "yaml",
+    "json",
+    "python",
+    "typescript",
+    "go",
 }
 SKILL_MD_MAX = 6 * 1024
 REFERENCE_MAX = 25 * 1024
 LINK_RE = re.compile(r"\]\(([^)#\s]+)(#[^)]*)?\)")
+README_PIN = re.compile(r"#(v\d+\.\d+\.\d+)")
+PYPROJECT_VERSION = re.compile(r'^version = "([^"]*)"$', re.M)
 SHELL_FENCES = {
-    "bash", "sh", "shell", "zsh", "fish", "console", "terminal",
-    "powershell", "pwsh", "ps1", "cmd", "bat",
+    "bash",
+    "sh",
+    "shell",
+    "zsh",
+    "fish",
+    "console",
+    "terminal",
+    "powershell",
+    "pwsh",
+    "ps1",
+    "cmd",
+    "bat",
 }
 BANNED_WORDS = re.compile(
     r"\b(leverag(e|es|ed|ing)|utili[sz](e|es|ed|ing)|ensur(e|es|ed|ing)"
@@ -47,14 +68,56 @@ BANNED_WORDS = re.compile(
     re.IGNORECASE,
 )
 FORBIDDEN = [
-    "curl ", "wget ", "| sh", "| bash", "npx ", "pip install",
-    "brew install", "go install", "apt-get", "apt install", "yum install",
-    "dnf install", "install.sh", "INSTALL.md", "raw.githubusercontent.com",
-    "/Users/", "/home/",
+    "curl ",
+    "wget ",
+    "| sh",
+    "| bash",
+    "npx ",
+    "pip install",
+    "brew install",
+    "go install",
+    "apt-get",
+    "apt install",
+    "yum install",
+    "dnf install",
+    "install.sh",
+    "INSTALL.md",
+    "raw.githubusercontent.com",
+    "/Users/",
+    "/home/",
 ]
 
 
-def load_json(root, rel, problems):
+class Manifest(TypedDict, total=False):
+    """The plugin.json fields this script reads."""
+
+    name: str
+    version: str
+    description: str
+
+
+class Source(TypedDict, total=False):
+    """Where a marketplace entry fetches the plugin from."""
+
+    ref: str
+    path: str
+
+
+class MarketplaceEntry(TypedDict, total=False):
+    """One plugin listed in a marketplace.json."""
+
+    name: str
+    source: Source
+
+
+class Marketplace(TypedDict, total=False):
+    """The marketplace.json fields this script reads."""
+
+    plugins: list[MarketplaceEntry]
+
+
+def load_json(root: Path, rel: str, problems: list[str]) -> object:
+    """Parse root/rel as JSON, or record why not and return None."""
     path = root / rel
     try:
         return json.loads(path.read_text())
@@ -65,12 +128,14 @@ def load_json(root, rel, problems):
     return None
 
 
-def check_manifests(root, tag, problems):
-    manifests = {}
+def check_manifests(root: Path, tag: str | None, problems: list[str]) -> None:
+    """Check the manifests agree and the marketplaces pin their version."""
+    manifests: dict[str, Manifest] = {}
     for rel in PLUGIN_MANIFESTS:
         data = load_json(root, rel, problems)
         if data is not None:
-            manifests[rel] = data
+            # Shape is trusted, as before: a malformed manifest raises.
+            manifests[rel] = cast(Manifest, data)
     if not manifests:
         return
     first_rel, first = next(iter(manifests.items()))
@@ -86,11 +151,13 @@ def check_manifests(root, tag, problems):
     version = first.get("version", "")
     want_ref = f"v{version}"
     for rel in MARKETPLACES:
-        data = load_json(root, rel, problems)
-        if data is None:
+        loaded = load_json(root, rel, problems)
+        if loaded is None:
             continue
-        entries = [p for p in data.get("plugins", [])
-                   if p.get("name") == PLUGIN]
+        data = cast(Marketplace, loaded)
+        entries = [
+            p for p in data.get("plugins", []) if p.get("name") == PLUGIN
+        ]
         if len(entries) != 1:
             problems.append(f"{rel}: needs exactly one {PLUGIN!r} entry")
             continue
@@ -102,15 +169,34 @@ def check_manifests(root, tag, problems):
             )
         if source.get("path", "").lstrip("./") != f"plugins/{PLUGIN}":
             problems.append(f"{rel}: path must be plugins/{PLUGIN}")
+    check_version_copies(root, version, problems)
     if tag is not None:
         if tag != want_ref:
-            problems.append(
-                f"tag {tag!r} does not match version {want_ref!r}"
-            )
+            problems.append(f"tag {tag!r} does not match version {want_ref!r}")
         check_changelog(root, version, problems)
 
 
-def check_changelog(root, version, problems):
+def check_version_copies(
+    root: Path, version: str, problems: list[str]
+) -> None:
+    """Check the README install pins and pyproject name the version."""
+    readme = root / "README.md"
+    if readme.exists():
+        for pin in sorted(set(README_PIN.findall(readme.read_text()))):
+            want = f"v{version}"
+            if pin != want:
+                problems.append(
+                    f"README.md: pins {pin!r}, manifests need {want!r}"
+                )
+    pyproject = root / "pyproject.toml"
+    if pyproject.exists():
+        found = PYPROJECT_VERSION.search(pyproject.read_text())
+        if found is None or found.group(1) != version:
+            problems.append(f"pyproject.toml: version must be {version!r}")
+
+
+def check_changelog(root: Path, version: str, problems: list[str]) -> None:
+    """Require a CHANGELOG.md heading for the release version."""
     path = root / "CHANGELOG.md"
     if not path.is_file():
         problems.append("CHANGELOG.md: missing")
@@ -120,11 +206,12 @@ def check_changelog(root, version, problems):
         problems.append(f"CHANGELOG.md: no '## [{version}]' heading")
 
 
-def frontmatter(text):
+def frontmatter(text: str) -> dict[str, str] | None:
+    """Return the flat key: value frontmatter, or None if absent."""
     lines = text.splitlines()
     if not lines or lines[0].strip() != "---":
         return None
-    fields = {}
+    fields: dict[str, str] = {}
     for line in lines[1:]:
         if line.strip() == "---":
             return fields
@@ -134,7 +221,10 @@ def frontmatter(text):
     return None
 
 
-def check_skill_md(rel, text, dir_name, problems):
+def check_skill_md(
+    rel: str, text: str, dir_name: str, problems: list[str]
+) -> None:
+    """Check a SKILL.md's name and description frontmatter."""
     fields = frontmatter(text)
     if fields is None:
         problems.append(f"{rel}: no YAML frontmatter")
@@ -155,7 +245,8 @@ def check_skill_md(rel, text, dir_name, problems):
         )
 
 
-def check_knowledge_only(rel, text, problems):
+def check_knowledge_only(rel: str, text: str, problems: list[str]) -> None:
+    """Flag shell blocks, unlisted fence languages and forbidden text."""
     in_fence = False
     for number, line in enumerate(text.splitlines(), start=1):
         fence = FENCE_RE.match(line)
@@ -180,7 +271,10 @@ def check_knowledge_only(rel, text, problems):
                 problems.append(f"{rel}:{number}: forbidden {needle!r}")
 
 
-def check_size_and_links(path, rel, text, problems):
+def check_size_and_links(
+    path: Path, rel: str, text: str, problems: list[str]
+) -> None:
+    """Check a file's size limit and that its relative links resolve."""
     limit = SKILL_MD_MAX if path.name == "SKILL.md" else REFERENCE_MAX
     size = len(text.encode())
     if size > limit:
@@ -193,14 +287,15 @@ def check_size_and_links(path, rel, text, problems):
             problems.append(f"{rel}: link target {target!r} not found")
 
 
-RULE_FIELDS = {
+RULE_FIELDS: dict[str, set[str] | None] = {
     "title": None,
     "consequence": {"breaks", "degrades", "hygiene"},
     "topology": {"any", "single-node-only", "distributed-caution"},
 }
 
 
-def check_rule_shape(rel, text, problems):
+def check_rule_shape(rel: str, text: str, problems: list[str]) -> None:
+    """Check a rule's frontmatter values and Avoid/Use examples."""
     fields = frontmatter(text)
     if fields is None:
         problems.append(f"{rel}: no YAML frontmatter")
@@ -219,7 +314,8 @@ def check_rule_shape(rel, text, problems):
             problems.append(f"{rel}: no {label} example")
 
 
-def check_rule_reference(rel, text, problems):
+def check_rule_reference(rel: str, text: str, problems: list[str]) -> None:
+    """Require exactly one link in a rule's trailing Reference block."""
     block = re.search(r"\nReference:(.*)\Z", text, re.S)
     count = len(LINK_RE.findall(block.group(1))) if block else 0
     if count != 1:
@@ -229,7 +325,8 @@ def check_rule_reference(rel, text, problems):
         )
 
 
-def check_skills(root, problems):
+def check_skills(root: Path, problems: list[str]) -> None:
+    """Check every skill folder and every Markdown file under it."""
     skills_dir = root / "plugins" / PLUGIN / "skills"
     if not skills_dir.is_dir():
         problems.append(f"{skills_dir.relative_to(root)}: missing")
@@ -242,8 +339,10 @@ def check_skills(root, problems):
             problems.append(f"{entry.relative_to(root)}: no SKILL.md")
             continue
         check_skill_md(
-            str(skill_md.relative_to(root)), skill_md.read_text(),
-            entry.name, problems,
+            str(skill_md.relative_to(root)),
+            skill_md.read_text(),
+            entry.name,
+            problems,
         )
     for md in sorted(skills_dir.rglob("*.md")):
         rel = str(md.relative_to(root))
@@ -255,19 +354,22 @@ def check_skills(root, problems):
             check_rule_shape(rel, text, problems)
 
 
-def run(root, tag=None):
-    problems = []
+def run(root: Path, tag: str | None = None) -> list[str]:
+    """Return every problem found under root."""
+    problems: list[str] = []
     check_manifests(root, tag, problems)
     check_skills(root, problems)
     return problems
 
 
-def main(argv=None):
+def main(argv: list[str] | None = None) -> int:
+    """Print each problem and return 1 if there were any."""
     parser = argparse.ArgumentParser(
         description="Check the plugin manifests and skills."
     )
-    parser.add_argument("--root", default=Path(__file__).parent.parent,
-                        type=Path)
+    parser.add_argument(
+        "--root", default=Path(__file__).parent.parent, type=Path
+    )
     parser.add_argument("--tag")
     args = parser.parse_args(argv)
     problems = run(args.root, args.tag)

@@ -17,8 +17,9 @@ SKILLS = Path("plugins") / "pgedge-postgres" / "skills"
 ROW_RE = re.compile(r"^\|\s*(\d+)\s*\|\s*([^|]+?)\s*\|.*`([a-z]+-)`\s*\|\s*$")
 
 
-def categories(skill_md):
-    rows = []
+def categories(skill_md: Path) -> list[tuple[str, str]]:
+    """Return (name, prefix) rows from the SKILL.md Prefix table."""
+    rows: list[tuple[str, str]] = []
     for line in skill_md.read_text().splitlines():
         match = ROW_RE.match(line)
         if match:
@@ -26,12 +27,14 @@ def categories(skill_md):
     return rows
 
 
-def field(text, name):
+def field(text: str, name: str) -> str:
+    """Return a top-level frontmatter value, or "" if absent."""
     match = re.search(rf"^{name}:\s*(.*)$", text, re.M)
     return match.group(1).strip() if match else ""
 
 
-def render(skill_dir):
+def render(skill_dir: Path) -> str:
+    """Build the _sections.md text for one skill."""
     lines = [
         "# Rule Index",
         "",
@@ -43,7 +46,7 @@ def render(skill_dir):
         "- `hygiene`: harder to maintain, diagnose or audit.",
     ]
     rules = sorted((skill_dir / "references").glob("[a-z]*.md"))
-    placed = set()
+    placed: set[str] = set()
     for name, prefix in categories(skill_dir / "SKILL.md"):
         lines += ["", f"## {name} (`{prefix}`)", ""]
         for rule in rules:
@@ -61,13 +64,15 @@ def render(skill_dir):
     return "\n".join(lines) + "\n"
 
 
-def main(argv=None):
+def main(argv: list[str] | None = None) -> int:
+    """Write stale indexes, or with --check report them and return 1."""
     parser = argparse.ArgumentParser(description="Generate _sections.md.")
-    parser.add_argument("--root", type=Path,
-                        default=Path(__file__).resolve().parent.parent)
+    parser.add_argument(
+        "--root", type=Path, default=Path(__file__).resolve().parent.parent
+    )
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args(argv)
-    stale = []
+    stale: list[str] = []
     for skill_dir in sorted((args.root / SKILLS).iterdir()):
         if not (skill_dir / "SKILL.md").is_file():
             continue

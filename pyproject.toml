@@ -1,0 +1,45 @@
+# Tooling configuration only. The repository ships Markdown skills;
+# the Python here checks them and is not a package.
+
+[project]
+name = "pgedge-agent-handbook"
+version = "0.1.0"
+description = "Knowledge-only agent skills for Postgres and pgEdge Distributed Postgres"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "PostgreSQL" }
+authors = [{ name = "pgEdge, Inc." }]
+
+[project.urls]
+Repository = "https://github.com/AntTheLimey/pgedge-agent-handbook"
+
+[tool.ruff]
+target-version = "py310"
+line-length = 79
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "UP", "B", "SIM", "RUF", "D"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.format]
+docstring-code-format = true
+
+[tool.pyright]
+typeCheckingMode = "strict"
+pythonVersion = "3.10"
+include = ["scripts", "tests"]
+extraPaths = ["scripts"]
+
+[tool.interrogate]
+fail-under = 80
+verbose = 1
+exclude = ["tests"]
+
+[tool.coverage.run]
+source = ["scripts"]
+
+[tool.coverage.report]
+fail_under = 75
+show_missing = true
