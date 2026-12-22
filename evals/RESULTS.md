@@ -53,6 +53,58 @@ the rules behind them.
 - Sonnet opened a rule file in 60 of 72 runs; answers drawn only from
   `SKILL.md` were still correct.
 
+### Cost of the Claude Run
+
+This run recorded no token counts. Agent spend for one pass of the 24
+cases was $2.76 with the skills and $1.77 without, about 56% more.
+Later runs keep their traces, and `eval_metrics.py` adds model calls
+and net tokens to the scores.
+
+## Codex Run of 2026-12-22 (v0.1.0)
+
+The same 24 cases through `codex exec` (`run_codex_evals.py`), 3 runs
+per arm, gpt-6.1-sol as the agent. Sonnet 5.5 judged each criterion
+with one vote, not the three `claude plugin eval` uses. Net tokens are
+each model call's input less the startup context, plus output; they
+compare the two Codex arms, not Codex with Claude.
+
+| Arm | Score | Correct runs | Model calls | Net tokens (mean) | Startup tokens | Net tokens per correct run |
+| --- | --- | --- | --- | --- | --- | --- |
+| With skills | 0.97 | 66/72 | 4.4 | 29,231 | 16,653 | 31,888 |
+| Without | 0.89 | 55/72 | 3.1 | 22,796 | 15,242 | 29,841 |
+
+The skills raise the score by 0.08 and net tokens by 28%. Per correct
+run, the cost rises 7%. The skill listing adds about 1,400 tokens to
+every call.
+
+### Cases the Skills Change Under Codex
+
+| Case | Without | With |
+| --- | --- | --- |
+| `ai-semantic-cache-ttl` | 0.50 | 1.00 |
+| `op-restore-spock-node` | 0.56 | 1.00 |
+| `mm-deferrable-unique` | 0.33 | 0.67 |
+| `mg-row-counts` | 0.67 | 1.00 |
+| `op-spock-settings` | 0.83 | 1.00 |
+| `op-rolling-upgrade` | 0.67 | 0.78 |
+| `mm-alter-table` | 1.00 | 0.83 |
+
+The `mm-alter-table` drop is one run that said to apply the change
+once but not why running it on each node is wrong. The other 17 cases
+score the same in both arms, 16 of them 1.00.
+
+### What Differs From the Claude Run
+
+- Codex searched the web in 67 of 72 runs with the skills and 64 of 72
+  without. The Claude eval allows no web access, so Codex's baseline is
+  stronger: it scores 1.00 on `mm-truncate-cascade` without the skills.
+- The right skill fired in all 72 with-skill runs, and a rule file was
+  read in all 72. Codex lists skills by description and reads them with
+  shell commands.
+- `--ignore-user-config` keeps the user's plugins and MCP servers out,
+  but Codex's own system skills load in both arms. No without run
+  touched a pgEdge skill.
+
 ## Limits
 
 - The graders were written by the rule author, from the rules. They
@@ -62,3 +114,5 @@ the rules behind them.
   case score by 0.11 or more.
 - Text answers only: the agent had no database, so no case checks
   that the SQL runs.
+- Scores compare across harnesses; token counts do not, because each
+  harness counts them its own way.

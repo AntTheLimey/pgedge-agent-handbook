@@ -33,7 +33,7 @@ Knowledge-only agent skills from pgEdge, shipped as the
 | `plugins/pgedge-postgres/skills/<skill>/SOURCES.md` | The sources behind each rule |
 | `plugins/pgedge-postgres/.claude-plugin/`, `.codex-plugin/` | Plugin manifests |
 | `.claude-plugin/`, `.agents/plugins/`, `.cursor-plugin/` | Marketplace catalogs and the Cursor manifest |
-| `scripts/` | `check_repo.py` (repository checker) and `gen_sections.py` (rule indexes) |
+| `scripts/` | `check_repo.py` (repository checker), `gen_sections.py` (rule indexes) and the eval runners |
 | `docs/spock-doc-bugs.md` | Every place a pgEdge doc disagrees with source |
 
 ## Commands
@@ -49,6 +49,8 @@ Knowledge-only agent skills from pgEdge, shipped as the
 | `make clean` | Remove caches and coverage output |
 | `make evals` | Regenerate `evals/cases/` from `scripts/eval_cases.py` |
 | `python3 -I scripts/run_evals.py [flags]` | Run the agent eval suite with and without the plugin (costs money; see Testing) |
+| `python3 -I scripts/run_codex_evals.py [flags]` | Run the same suite under Codex, with and without the skills (costs money on both accounts) |
+| `python3 -I scripts/eval_metrics.py RESULT.json` | Add model calls and net tokens to a Claude eval result |
 
 Run `make test` and `make lint` before every commit. Never trim their
 output. CI also fails if `make sections` changes any file.
@@ -66,6 +68,16 @@ output. CI also fails if `make sections` changes any file.
   never ships; `run_evals.py` copies both into a temporary folder. A
   full run (24 cases, 3 runs per arm, Sonnet) costs about $10; raw
   results go to the gitignored `evals/results/`.
+- Every eval reports cost beside score: model calls, net tokens (each
+  call's input less the startup context, plus output), startup tokens
+  and net tokens per correct answer. `eval_metrics.py` computes them
+  from the Claude traces and the Codex session files. Compare tokens
+  between the arms of one harness only; Claude Code and Codex count
+  them differently.
+- `run_codex_evals.py` runs the cases through `codex exec`. The with
+  arm has the skills in `.agents/skills`; the without arm has none, and
+  a without run that touches a skill file is flagged. A Claude judge
+  grades the final answer, `--votes` times per grader.
 
 ## Agents
 
