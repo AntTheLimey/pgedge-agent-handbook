@@ -10,6 +10,22 @@ work with Claude Code, Codex, Cursor and other agents that read it.
 The skills are knowledge-only. They run no commands, install nothing
 and fetch nothing at run time.
 
+## What the Skills Change
+
+A coding agent already writes sound general Postgres. On those
+questions it scores as well without the skills as with them. It goes
+wrong on how pgEdge and Spock behave, which it has no way to know. These
+requests come from the [eval suite](evals/RESULTS.md). Each score is
+the share of the request's checks an answer passed, over three runs:
+
+| Request | What the skill adds | Claude Sonnet 5.5 | Codex, GPT-6.1 |
+| --- | --- | --- | --- |
+| A Spock node died. Bring it back from last night's backup. | Remove the lost node from the cluster and add a fresh one. A restored copy starts with a Spock catalog that is no longer valid. | 0.33 → 1.00 | 0.56 → 1.00 |
+| Is a deferrable unique key safe on the cluster? | No. Spock writes a replicated duplicate with no error and no `spock.exception_log` row. Make the key non-deferrable. | 0.50 → 1.00 | 0.33 → 0.67 |
+| What expiry does a semantic cache entry get with a `NULL` TTL? | One hour, not forever: `pg_semantic_cache` treats `NULL` as 3600 seconds. | 0.00 → 1.00 | 0.50 → 1.00 |
+
+Each score pair is without the skills, then with them.
+
 ## Skills
 
 The `pgedge-postgres` plugin holds these skills:
@@ -17,7 +33,7 @@ The `pgedge-postgres` plugin holds these skills:
 | Skill | Covers |
 | --- | --- |
 | `pgedge-postgres-best-practices` | Schema, keys, live schema changes, locking, upserts, queues and security, limited to rules with a concrete failure mode and each marked for whether it holds on a multi-master cluster. |
-| `pgedge-multi-master` | Designing for and running Spock multi-master replication: IDs, conflicts, DDL replication and monitoring. |
+| `pgedge-multi-master` | Designing for and running Spock multi-master replication: IDs, conflicts, DDL replication and monitoring. Reviews whether a schema or migration is ready for a cluster. |
 | `pgedge-postgres-ai` | Vector search with pgvector, embedding pipelines, RAG table design and semantic caching. |
 | `pgedge-agent-database-access` | Giving an AI agent safe access to a database: roles, read-only sessions, timeouts and audit. |
 | `pgedge-postgres-migration` | Moving an existing database to pgEdge and preparing a schema for multi-master. |
