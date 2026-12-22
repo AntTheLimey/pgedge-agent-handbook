@@ -63,19 +63,35 @@ and net tokens to the scores.
 ## Codex Run of 2026-12-22 (v0.1.0)
 
 The same 24 cases through `codex exec` (`run_codex_evals.py`), 3 runs
-per arm, gpt-6.1-sol as the agent. Sonnet 5.5 judged each criterion
-with one vote, not the three `claude plugin eval` uses. Net tokens are
-each model call's input less the startup context, plus output; they
-compare the two Codex arms, not Codex with Claude.
+per arm, one agent model (gpt-6.1-sol). Sonnet 5.5 judged each
+criterion with one vote, not the three `claude plugin eval` uses.
+Costs and indicators were recomputed from the saved session files with
+`run_codex_evals.py --rederive` at the commit that adds this section.
 
-| Arm | Score | Correct runs | Model calls | Net tokens (mean) | Startup tokens | Net tokens per correct run |
-| --- | --- | --- | --- | --- | --- | --- |
-| With skills | 0.97 | 66/72 | 4.4 | 29,231 | 16,653 | 31,888 |
-| Without | 0.89 | 55/72 | 3.1 | 22,796 | 15,242 | 29,841 |
+Net tokens are each model call's input less that arm's startup
+context, plus output. Since each arm's own startup is subtracted, the
+skill listing's cost on every call shows in gross tokens, not net.
+Token counts compare the two Codex arms, not Codex with Claude.
 
-The skills raise the score by 0.08 and net tokens by 28%. Per correct
-run, the cost rises 7%. The skill listing adds about 1,400 tokens to
-every call.
+| Arm | Score | Correct runs | Model calls | Net tokens (mean) | Gross tokens (mean) | Startup tokens | Net tokens per correct run |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| With skills | 0.97 | 66/72 | 4.4 | 29,231 | 101,841 | 16,653 | 31,888 |
+| Without | 0.89 | 55/72 | 3.1 | 22,796 | 69,521 | 15,242 | 29,841 |
+
+With the skills, against without, with 95% intervals from 4,000
+bootstrap resamples of the 24 cases:
+
+| Measure | Change | 95% interval |
+| --- | --- | --- |
+| Score | +0.07 | +0.01 to +0.14 |
+| Net tokens | +28% | +7% to +58% |
+| Gross tokens | +46% | +28% to +72% |
+| Net tokens per correct run | +7% | −21% to +41% |
+
+The score gain and the token increase are both clear of zero. The
+change in net tokens per correct run is not: fewer failed runs may or
+may not pay for the extra reading. The skill listing adds about 1,400
+tokens to every call.
 
 ### Cases the Skills Change Under Codex
 
@@ -101,9 +117,13 @@ score the same in both arms, 16 of them 1.00.
 - The right skill fired in all 72 with-skill runs, and a rule file was
   read in all 72. Codex lists skills by description and reads them with
   shell commands.
-- `--ignore-user-config` keeps the user's plugins and MCP servers out,
-  but Codex's own system skills load in both arms. No without run
-  touched a pgEdge skill.
+- `--ignore-user-config` drops the user's Codex config, MCP servers and
+  enabled plugins, but skills bundled with Codex load in both arms.
+- No without run reached a pgEdge skill. The check covers each tool
+  call's input (paths) and output (a skill's own frontmatter), so it
+  catches a skill read by any path. The read-only sandbox does not
+  stop a without run from reading the repository; this check is the
+  only guard.
 
 ## Limits
 

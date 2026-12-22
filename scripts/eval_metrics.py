@@ -3,8 +3,13 @@
 Every model call resends the conversation, starting with the system
 prompt, tool definitions and skill listing. That startup context is the
 first call's input. Net tokens are what a run spends beyond resending
-it: each call's input less the startup, plus all output. Startup is
-reported on its own, so the skill listing's fixed cost stays visible.
+it: each call's input less the startup, plus all output. Each arm's own
+startup is subtracted, so the skill listing's cost on every call shows
+in startup and gross tokens, not in net: report gross beside net.
+A context that shrinks mid-run, such as after compaction, lowers net.
+
+A run with no trace or session file has no cost; it counts toward the
+score but stays out of every cost figure.
 
 Token counts are comparable between arms of one harness, never between
 harnesses: Claude Code and Codex count them differently.
@@ -15,6 +20,7 @@ Run on a Claude result: python3 -I scripts/eval_metrics.py RESULT.json
 from __future__ import annotations
 
 import json
+import random
 import shutil
 import statistics
 import sys
@@ -39,6 +45,7 @@ class ArmSummary(TypedDict):
     """One arm's runs, summarised."""
 
     runs: int
+    costed: int
     correct: int
     score: float
     calls: float
@@ -115,22 +122,36 @@ def codex_cost(lines: Iterable[str]) -> RunCost:
     return _cost(inputs, output)
 
 
+def _mean(values: Sequence[float]) -> float:
+    """Mean, or 0 for no values."""
+    return statistics.fmean(values) if values else 0.0
+
+
 def summarise(runs: Sequence[dict[str, Any]]) -> ArmSummary:
-    """Summarise runs that each carry score, correct and cost fields."""
+    """Summarise runs that each carry score, correct and cost fields.
+
+    Cost figures cover only runs with a cost; net per correct divides
+    their net tokens by how many of them passed.
+    """
     if not runs:
         raise ValueError("no runs to summarise")
-    correct = sum(1 for run in runs if run["correct"])
-    net = [run["cost"]["net"] for run in runs]
+    costed = [run for run in runs if run["cost"] is not None]
+    costs: list[RunCost] = [run["cost"] for run in costed]
+    net = [c["net"] for c in costs]
+    correct_costed = sum(1 for run in costed if run["correct"])
     return {
         "runs": len(runs),
-        "correct": correct,
+        "costed": len(costed),
+        "correct": sum(1 for run in runs if run["correct"]),
         "score": statistics.fmean(run["score"] for run in runs),
-        "calls": statistics.fmean(run["cost"]["calls"] for run in runs),
-        "net": statistics.fmean(net),
-        "net_median": statistics.median(net),
-        "startup": statistics.fmean(run["cost"]["startup"] for run in runs),
-        "gross": statistics.fmean(run["cost"]["gross"] for run in runs),
-        "net_per_correct": sum(net) / correct if correct else None,
+        "calls": _mean([c["calls"] for c in costs]),
+        "net": _mean(net),
+        "net_median": statistics.median(net) if net else 0.0,
+        "startup": _mean([c["startup"] for c in costs]),
+        "gross": _mean([c["gross"] for c in costs]),
+        "net_per_correct": (
+            sum(net) / correct_costed if correct_costed else None
+        ),
     }
 
 
@@ -138,8 +159,8 @@ def table(arms: dict[str, ArmSummary]) -> str:
     """Render arm summaries as a Markdown table."""
     rows = [
         "| Arm | Score | Correct | Calls | Net tokens (mean, median) "
-        "| Startup | Net per correct |",
-        "| --- | --- | --- | --- | --- | --- | --- |",
+        "| Gross tokens | Startup | Net per correct |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- |",
     ]
     for name, arm in arms.items():
         per = arm["net_per_correct"]
@@ -147,10 +168,100 @@ def table(arms: dict[str, ArmSummary]) -> str:
             f"| {name} | {arm['score']:.2f} "
             f"| {arm['correct']}/{arm['runs']} | {arm['calls']:.1f} "
             f"| {arm['net']:,.0f}, {arm['net_median']:,.0f} "
-            f"| {arm['startup']:,.0f} "
+            f"| {arm['gross']:,.0f} | {arm['startup']:,.0f} "
             f"| {'n/a' if per is None else f'{per:,.0f}'} |"
         )
+    uncosted = [
+        f"{name} {arm['runs'] - arm['costed']}"
+        for name, arm in arms.items()
+        if arm["costed"] < arm["runs"]
+    ]
+    if uncosted:
+        rows.append(f"\nRuns with no cost data: {', '.join(uncosted)}.")
     return "\n".join(rows)
+
+
+def _ratio(numerator: float, denominator: float) -> float | None:
+    """Divide, or None when the denominator is zero."""
+    return numerator / denominator if denominator else None
+
+
+def _stats(runs: Sequence[dict[str, Any]]) -> dict[str, float | None]:
+    """With-versus-without differences for one set of runs."""
+    arm = {
+        name: [r for r in runs if r["arm"] == name]
+        for name in ("with", "without")
+    }
+    if not arm["with"] or not arm["without"]:
+        return {"score": None, "net": None, "gross": None, "per": None}
+    summary = {name: summarise(arm[name]) for name in arm}
+    w, wo = summary["with"], summary["without"]
+    per_w, per_wo = w["net_per_correct"], wo["net_per_correct"]
+    return {
+        "score": w["score"] - wo["score"],
+        "net": _ratio(w["net"], wo["net"]),
+        "gross": _ratio(w["gross"], wo["gross"]),
+        "per": (
+            _ratio(per_w, per_wo)
+            if per_w is not None and per_wo is not None
+            else None
+        ),
+    }
+
+
+def uncertainty(
+    runs: Sequence[dict[str, Any]], resamples: int = 4000, seed: int = 0
+) -> str:
+    """Bootstrap the with-versus-without differences over cases.
+
+    Cases, not runs, are resampled, since runs of one case share its
+    difficulty. Returns a sentence with each estimate and its 95%
+    interval.
+    """
+    cases = sorted({r["case"] for r in runs})
+    by_case = {c: [r for r in runs if r["case"] == c] for c in cases}
+    point = _stats(runs)
+    rng = random.Random(seed)
+    draws: dict[str, list[float]] = {k: [] for k in point}
+    for _ in range(resamples):
+        sample = [
+            r for c in rng.choices(cases, k=len(cases)) for r in by_case[c]
+        ]
+        for key, value in _stats(sample).items():
+            if value is not None:
+                draws[key].append(value)
+
+    def interval(key: str) -> tuple[float, float] | None:
+        values = sorted(draws[key])
+        if not values:
+            return None
+        return values[int(0.025 * len(values))], values[
+            int(0.975 * len(values)) - 1
+        ]
+
+    def show(key: str, label: str, ratio: bool) -> str:
+        value, bounds = point[key], interval(key)
+        if value is None or bounds is None:
+            return f"{label} n/a"
+
+        def fmt(x: float) -> str:
+            return f"{(x - 1) * 100:+.0f}%" if ratio else f"{x:+.2f}"
+
+        return f"{label} {fmt(value)} ({fmt(bounds[0])} to {fmt(bounds[1])})"
+
+    return (
+        f"With versus without, 95% intervals from {resamples:,} bootstrap "
+        f"resamples of the {len(cases)} cases: "
+        + "; ".join(
+            [
+                show("score", "score", False),
+                show("net", "net tokens", True),
+                show("gross", "gross tokens", True),
+                show("per", "net tokens per correct run", True),
+            ]
+        )
+        + "."
+    )
 
 
 def scored_score(graders: Sequence[dict[str, Any]]) -> float:
@@ -173,17 +284,21 @@ def claude_result(path: Path) -> dict[str, list[dict[str, Any]]]:
     for case in result["cases"]:
         for arm, runs in case["arms"].items():
             for index, run in enumerate(runs):
-                source = Path(run["tracePath"])
                 kept = traces / f"{case['name']}-{arm}-{index}.jsonl"
-                kept.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copyfile(source, kept)
-                score = scored_score(run["graders"])
+                source = Path(run.get("tracePath") or "")
+                cost = None
+                if run.get("tracePath") and source.is_file():
+                    kept.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copyfile(source, kept)
+                    cost = claude_cost(kept.read_text().splitlines())
+                score = scored_score(run.get("graders", []))
                 arms.setdefault(arm, []).append(
                     {
                         "case": case["name"],
+                        "arm": arm,
                         "score": score,
                         "correct": score == 1.0,
-                        "cost": claude_cost(kept.read_text().splitlines()),
+                        "cost": cost,
                     }
                 )
     return arms
@@ -201,6 +316,8 @@ def main(argv: list[str]) -> int:
         json.dumps({"summary": summary, "runs": arms}, indent=2) + "\n"
     )
     print(table(summary))
+    if {"with", "without"} <= arms.keys():
+        print("\n" + uncertainty([r for runs in arms.values() for r in runs]))
     return 0
 
 
