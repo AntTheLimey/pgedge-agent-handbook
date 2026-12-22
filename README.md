@@ -12,19 +12,25 @@ and fetch nothing at run time.
 
 ## What the Skills Change
 
-A coding agent already writes sound general Postgres. On those
-questions it scores as well without the skills as with them. It goes
-wrong on how pgEdge and Spock behave, which it has no way to know. These
-requests come from the [eval suite](evals/RESULTS.md). Each score is
-the share of the request's checks an answer passed, over three runs:
+On the eval's general Postgres cases, agents scored as well without the
+skills as with them. The gains came on how pgEdge and Spock behave. The
+requests below, paraphrased from the [eval suite](evals/RESULTS.md),
+show three of the largest gains. Each score is the share of the
+request's checks an answer passed over three runs, without the skills
+and then with them:
 
-| Request | What the skill adds | Claude Sonnet 5.5 | Codex, GPT-6.1 |
+| Request | What the skill adds | Claude Sonnet 5.5 | Codex, gpt-6.1-sol |
 | --- | --- | --- | --- |
 | A Spock node died. Bring it back from last night's backup. | Remove the lost node from the cluster and add a fresh one. A restored copy starts with a Spock catalog that is no longer valid. | 0.33 → 1.00 | 0.56 → 1.00 |
 | Is a deferrable unique key safe on the cluster? | No. Spock writes a replicated duplicate with no error and no `spock.exception_log` row. Make the key non-deferrable. | 0.50 → 1.00 | 0.33 → 0.67 |
 | What expiry does a semantic cache entry get with a `NULL` TTL? | One hour, not forever: `pg_semantic_cache` treats `NULL` as 3600 seconds. | 0.00 → 1.00 | 0.50 → 1.00 |
 
-Each score pair is without the skills, then with them.
+Across all 24 cases, the skills raised the average score by 0.12 for
+Claude Sonnet 5.5 and by 0.07 for Codex. The scores were measured on
+version 0.1.0. A Claude judge graded each answer against criteria the
+rules' author wrote, and Codex could search the web.
+[Eval Results](evals/RESULTS.md) gives every case, the cost in tokens
+and the limits.
 
 ## Skills
 

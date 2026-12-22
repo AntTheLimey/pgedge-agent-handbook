@@ -43,8 +43,10 @@ FENCE_LANGUAGES = {
     "typescript",
     "go",
 }
-# SKILL.md holds the rule index, which saves a file read on every use.
-SKILL_MD_MAX = 8 * 1024
+# Measured without the generated rule index, which grows with the rule
+# count and saves the agent a second file read.
+SKILL_MD_MAX = 6 * 1024
+RULE_INDEX_RE = re.compile(r"<!-- rule-index:.*?<!-- /rule-index -->", re.S)
 REFERENCE_MAX = 25 * 1024
 LINK_RE = re.compile(r"\]\(([^)#\s]+)(#[^)]*)?\)")
 # Only install commands pin a version; a URL anchor is not a pin.
@@ -288,8 +290,11 @@ def check_size_and_links(
     path: Path, rel: str, text: str, problems: list[str]
 ) -> None:
     """Check a file's size limit and that its relative links resolve."""
-    limit = SKILL_MD_MAX if path.name == "SKILL.md" else REFERENCE_MAX
-    size = len(text.encode())
+    if path.name == "SKILL.md":
+        limit, measured = SKILL_MD_MAX, RULE_INDEX_RE.sub("", text)
+    else:
+        limit, measured = REFERENCE_MAX, text
+    size = len(measured.encode())
     if size > limit:
         problems.append(f"{rel}: {size} bytes, over the {limit} limit")
     for match in LINK_RE.finditer(text):

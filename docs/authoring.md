@@ -19,8 +19,8 @@ plugins/pgedge-postgres/skills/<skill-name>/
 
 - No skill reads a file in another skill. Repeat a short fact instead.
 - `SKILL.md` routes, and the rules hold the detail. Keep `SKILL.md`
-  under 8 KB, its rule index included. Keep every reference file under
-  25 KB.
+  under 6 KB, not counting its generated rule index. Keep every
+  reference file under 25 KB.
 - Keep a fact inline in `SKILL.md` only when nearly every use needs it
   and it is under 500 bytes. Each extra file read costs the agent
   tokens.
@@ -61,9 +61,9 @@ The body opens with one sentence on what the skill covers. Then:
 
 A skill may add a workflow section for a job, such as reviewing a
 schema. A workflow names the rules it checks and the shape of the
-answer: a table with named columns, then what was checked. Asking for
-a named output changes what an agent does; adding more imperatives
-does not.
+answer: a table with named columns, what was checked and found clean,
+and what the input cannot show. Each check must say what the rule
+says, so a correct schema is not reported as a problem.
 
 ## Rule Files
 
@@ -111,8 +111,9 @@ agent sees every rule title without opening a second file. Its `###`
 headings, such as ``### Conflicts (`conflict-`)``, set the categories
 and their order; `scripts/gen_sections.py` fills in one line per rule
 from its frontmatter. To add a category, add its heading between the
-markers. Run `make sections` after adding, renaming or retitling a
-rule. `make test` fails when an index is stale.
+markers; anything else written between the markers is replaced. Run
+`make sections` after adding, renaming or retitling a rule. `make test`
+fails when an index is stale.
 
 ### Topology
 

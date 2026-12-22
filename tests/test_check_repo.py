@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import check_repo  # noqa: E402
+import gen_sections  # noqa: E402
 
 PLUGIN_DIR = Path("plugins") / check_repo.PLUGIN
 
@@ -366,6 +367,13 @@ class CheckRepoTest(unittest.TestCase):
                 self.addCleanup(repo.close)
                 repo.add_skill("demo-skill", GOOD_SKILL, extra={rel: body})
                 self.assertProblem(fragment, repo.problems())
+
+    def test_rule_index_not_counted(self) -> None:
+        """The generated index is left out of the SKILL.md size."""
+        self.assertTrue(gen_sections.BEGIN.startswith("<!-- rule-index:"))
+        index = f"{gen_sections.BEGIN}\n{'x' * 9000}\n{gen_sections.END}\n"
+        self.repo.add_skill("demo-skill", GOOD_SKILL + index)
+        self.assertEqual(self.repo.problems(), [])
 
     def test_big_skill_md(self) -> None:
         """A SKILL.md over its limit is reported."""

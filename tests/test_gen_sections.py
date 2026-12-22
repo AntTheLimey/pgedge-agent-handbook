@@ -83,8 +83,32 @@ class GenSectionsTest(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, "no category headings"):
             self.run_main()
         (self.skill / "SKILL.md").write_text("# No markers\n")
-        with self.assertRaisesRegex(SystemExit, "no rule-index markers"):
+        with self.assertRaisesRegex(SystemExit, "demo: SKILL.md has no"):
             self.run_main()
+        twice = "### Schema (`schema-`)\n"
+        (self.skill / "SKILL.md").write_text(
+            f"{gen_sections.BEGIN}\n{twice}{twice}{gen_sections.END}\n"
+        )
+        with self.assertRaisesRegex(SystemExit, "heading repeats"):
+            self.run_main()
+
+    def test_error_writes_nothing(self) -> None:
+        """One broken skill stops the run before any file is written."""
+        other = self.root / gen_sections.SKILLS / "zzz"
+        other.mkdir()
+        (other / "SKILL.md").write_text("# No markers\n")
+        with self.assertRaises(SystemExit):
+            self.run_main()
+        self.assertEqual((self.skill / "SKILL.md").read_text(), SKILL)
+
+    def test_field_reads_frontmatter_only(self) -> None:
+        """A title: line in the body is not the rule's title."""
+        self.assertEqual(
+            gen_sections.field("no front\ntitle: x\n", "title"), ""
+        )
+        text = "---\ntopology: any\n---\ntitle: body\n"
+        self.assertEqual(gen_sections.field(text, "title"), "")
+        self.assertEqual(gen_sections.field(text, "topology"), "any")
 
 
 if __name__ == "__main__":
