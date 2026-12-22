@@ -43,7 +43,8 @@ FENCE_LANGUAGES = {
     "typescript",
     "go",
 }
-SKILL_MD_MAX = 6 * 1024
+# SKILL.md holds the rule index, which saves a file read on every use.
+SKILL_MD_MAX = 8 * 1024
 REFERENCE_MAX = 25 * 1024
 LINK_RE = re.compile(r"\]\(([^)#\s]+)(#[^)]*)?\)")
 # Only install commands pin a version; a URL anchor is not a pin.

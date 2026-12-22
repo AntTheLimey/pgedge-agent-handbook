@@ -1,6 +1,6 @@
 ---
 name: pgedge-multi-master
-description: Use when you design schemas or application code for, or run, a pgEdge Distributed Postgres cluster with Spock multi-master (active-active) replication and multi-region writes. Covers primary key and replica identity rules, one unique constraint, deferrable constraints, foreign keys during apply, pgEdge Snowflake sequences, replication conflicts and conflict resolution (last_update_wins, track_commit_timestamp), delta-apply columns for counters and balances, write locality, DDL replication (AutoDDL, spock.replicate_ddl), TRUNCATE CASCADE, unlogged tables, large objects with LOLOR, NOTIFY and advisory locks, triggers and session_replication_role, replication sets, replication lag, the spock.exception_log, and ACE consistency checks. Not for general schema and query rules (use `pgedge-postgres-best-practices`), moving an existing database (use `pgedge-postgres-migration`), or HA, backups and upgrades (use `pgedge-postgres-operations`).
+description: Use when a database runs pgEdge Distributed Postgres or Spock multi-master (active-active) replication, or writes happen on more than one node or region: designing tables and keys for it, reviewing whether a schema or migration is ready for a cluster, a schema change or TRUNCATE on a running cluster, counters or balances updated on several nodes, rows that differ between nodes, and replication conflicts, lag or errors. Covers primary keys and replica identity, one unique constraint, deferrable constraints, foreign keys during apply, pgEdge Snowflake sequences, last_update_wins and track_commit_timestamp, delta-apply columns, write locality, AutoDDL and spock.replicate_ddl, unlogged tables, large objects with LOLOR, NOTIFY and advisory locks, triggers, replication sets, spock.exception_log and ACE checks. Not for general schema and query rules (use `pgedge-postgres-best-practices`), moving an existing database (use `pgedge-postgres-migration`), or HA, backups and upgrades (use `pgedge-postgres-operations`).
 license: PostgreSQL
 metadata:
   author: pgEdge
@@ -19,18 +19,6 @@ where Spock replicates writes made on every node to every other node.
 - You plan a schema change on a running cluster.
 - You read a replication error, a conflict record or a lag figure.
 
-## Rule Categories
-
-| Priority | Category | Prefix |
-| --- | --- | --- |
-| 1 | Schema requirements | `schema-` |
-| 2 | Key generation | `id-` |
-| 3 | Conflicts | `conflict-` |
-| 4 | DDL replication | `ddl-` |
-| 5 | Node-local data | `data-` |
-| 6 | Replication topology | `topo-` |
-| 7 | Monitoring | `monitor-` |
-
 ## Topology
 
 Every rule declares one topology value:
@@ -43,10 +31,13 @@ Every rule declares one topology value:
 
 ## How to Use
 
-Read `references/_sections.md` for the rule list, then the rule files
-whose prefix matches your task. For a new table, read every
-`schema-` and `id-` rule. For a schema change on a running cluster, read
-every `ddl-` rule.
+Find the rules for the task in the index under Rules below, and read
+only those files. Each title states the rule; its file gives the SQL,
+the reasons and the multi-master paragraph.
+
+For a new table, read every `schema-` and `id-` rule. For a schema
+change on a running cluster, read every `ddl-` rule. To review a schema
+or a migration, follow Reviewing a Schema or Migration below.
 
 Facts for nearly every task:
 
@@ -54,3 +45,84 @@ Facts for nearly every task:
   key or a replica identity index.
 - Conflict resolution keeps the row with the newest commit timestamp, and
   it needs `track_commit_timestamp = on` on every node.
+
+## Reviewing a Schema or Migration
+
+When asked whether a schema, a migration or a table is ready for a Spock
+cluster, check each item below against the SQL, and read the rule,
+`references/<rule>.md`, for each item you find:
+
+| Look for | Rule |
+| --- | --- |
+| A table with no primary key | `schema-primary-key-or-replica-identity` |
+| A second unique constraint or unique index | `schema-one-unique-constraint` |
+| `DEFERRABLE` on a primary key or unique constraint | `schema-non-deferrable-unique` |
+| `serial`, `bigserial`, identity or `nextval` keys | `id-convert-existing-sequences` |
+| `SET col = col + n` on counters or balances | `conflict-delta-apply-counters` |
+| Foreign keys with `ON DELETE CASCADE` | `schema-foreign-keys-on-apply` |
+| `UNLOGGED` or temporary tables holding shared data | `data-unlogged-temp-tables` |
+| `oid` columns or `lo_` functions | `data-large-objects-lolor` |
+| `LISTEN`, `NOTIFY`, advisory locks or a queue table | `data-node-local-notify-locks-queues` |
+| Triggers that write rows | `data-triggers-replica-role` |
+| `TRUNCATE ... CASCADE` | `ddl-truncate-list-tables` |
+| DDL meant to run by hand on each node | `ddl-replicate-ddl-function` |
+
+Report the review as a table with the columns Object, Problem, Rule and
+Fix, one row per finding. After the table, list the items you checked
+and found clean, so the developer can see what the review covered.
+
+## Rules
+
+<!-- rule-index: generated by scripts/gen_sections.py -->
+
+Each rule: its title, what ignoring it does, and its topology.
+`breaks`: errors, wrong or lost data, a security gap or a stalled
+cluster. `degrades`: slower, larger or holding locks longer.
+`hygiene`: harder to maintain, diagnose or audit.
+
+### Schema requirements (`schema-`)
+
+- [Do Not Rely on Foreign Keys Across Nodes](references/schema-foreign-keys-on-apply.md): breaks, distributed-caution
+- [Make Primary Keys and Unique Constraints Non-Deferrable](references/schema-non-deferrable-unique.md): breaks, distributed-caution
+- [Keep One Unique Constraint on Tables Written on Several Nodes](references/schema-one-unique-constraint.md): breaks, distributed-caution
+- [Give Every Replicated Table a Primary Key](references/schema-primary-key-or-replica-identity.md): breaks, distributed-caution
+
+### Key generation (`id-`)
+
+- [Convert Existing Sequences to Snowflake Before Writing on Several Nodes](references/id-convert-existing-sequences.md): breaks, distributed-caution
+- [Do Not Replicate Ordinary Sequences, Offset Them per Node](references/id-node-offset-sequences.md): breaks, distributed-caution
+- [Generate Keys with pgEdge Snowflake Sequences](references/id-snowflake-sequences.md): breaks, distributed-caution
+- [Use UUIDv7 When a Key Must Be Made Outside the Database](references/id-uuidv7-keys.md): breaks, any
+
+### Conflicts (`conflict-`)
+
+- [Make Counters and Balances Delta-Apply Columns](references/conflict-delta-apply-counters.md): breaks, distributed-caution
+- [Expect Whole-Row Last-Update-Wins, Not a Merge of Columns](references/conflict-row-level-last-update-wins.md): breaks, distributed-caution
+- [Turn On track_commit_timestamp on Every Node](references/conflict-track-commit-timestamp.md): breaks, distributed-caution
+- [Write Each Row on One Node, Its Home Region](references/conflict-write-locality.md): breaks, distributed-caution
+
+### DDL replication (`ddl-`)
+
+- [Turn On Automatic DDL Replication Only on Matching Schemas](references/ddl-automatic-ddl-replication.md): breaks, distributed-caution
+- [Send One-Off Schema Changes with spock.replicate_ddl](references/ddl-replicate-ddl-function.md): breaks, distributed-caution
+- [Stop Writes and Wait for Replication Before a Breaking Schema Change](references/ddl-stop-writes-before-breaking-changes.md): breaks, distributed-caution
+- [Name Every Table in TRUNCATE Instead of Using CASCADE](references/ddl-truncate-list-tables.md): breaks, distributed-caution
+
+### Node-local data (`data-`)
+
+- [Store Binary Data in bytea, or Use LOLOR for Large Objects](references/data-large-objects-lolor.md): breaks, distributed-caution
+- [Treat NOTIFY, Advisory Locks and Job Queues as Node-Local](references/data-node-local-notify-locks-queues.md): breaks, distributed-caution
+- [Leave Data-Changing Triggers as Origin-Only](references/data-triggers-replica-role.md): breaks, distributed-caution
+- [Keep Shared Data out of Unlogged and Temporary Tables](references/data-unlogged-temp-tables.md): breaks, distributed-caution
+
+### Replication topology (`topo-`)
+
+- [Match Encoding and Versions, and Replicate One Database at a Time](references/topo-database-encoding-versions.md): breaks, distributed-caution
+- [Put Every Shared Table in the Right Replication Set](references/topo-replication-sets.md): breaks, distributed-caution
+
+### Monitoring (`monitor-`)
+
+- [Confirm That Nodes Match with ACE After Any Incident](references/monitor-ace-consistency.md): hygiene, distributed-caution
+- [Read spock.exception_log and Know What exception_behaviour Does](references/monitor-exception-log.md): hygiene, distributed-caution
+- [Watch Conflict Resolutions, Lag and Slot Retention Together](references/monitor-resolutions-and-lag.md): hygiene, distributed-caution
+<!-- /rule-index -->

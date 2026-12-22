@@ -28,8 +28,8 @@ Knowledge-only agent skills from pgEdge, shipped as the
 
 | Path | Holds |
 | --- | --- |
-| `plugins/pgedge-postgres/skills/<skill>/SKILL.md` | The skill's entry point: frontmatter, when to use it, the rule index link |
-| `plugins/pgedge-postgres/skills/<skill>/references/` | One rule per file, plus the generated `_sections.md` index |
+| `plugins/pgedge-postgres/skills/<skill>/SKILL.md` | The skill's entry point: frontmatter, when to use it, the generated rule index |
+| `plugins/pgedge-postgres/skills/<skill>/references/` | One rule per file |
 | `plugins/pgedge-postgres/skills/<skill>/SOURCES.md` | The sources behind each rule |
 | `plugins/pgedge-postgres/.claude-plugin/`, `.codex-plugin/` | Plugin manifests |
 | `.claude-plugin/`, `.agents/plugins/`, `.cursor-plugin/` | Marketplace catalogs and the Cursor manifest |
@@ -44,7 +44,7 @@ Knowledge-only agent skills from pgEdge, shipped as the
 | `make coverage` | The tests under coverage, failing below 75% |
 | `make lint` | The repository checker, markdownlint, ruff, pyright (strict) and interrogate |
 | `make check` | The repository checker alone |
-| `make sections` | Regenerate each skill's rule index from its rules |
+| `make sections` | Regenerate the rule index in each SKILL.md from its rules |
 | `make build` | `sections` then `check`: what a release ships |
 | `make clean` | Remove caches and coverage output |
 | `make evals` | Regenerate `evals/cases/` from `scripts/eval_cases.py` |

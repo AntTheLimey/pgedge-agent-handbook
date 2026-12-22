@@ -11,16 +11,16 @@ only the skill folder and nothing beside it:
 
 ```text
 plugins/pgedge-postgres/skills/<skill-name>/
-    SKILL.md
+    SKILL.md                (rule index generated inside)
     references/
-        _sections.md        (generated)
         <prefix>-<rule-slug>.md
     SOURCES.md
 ```
 
 - No skill reads a file in another skill. Repeat a short fact instead.
 - `SKILL.md` routes, and the rules hold the detail. Keep `SKILL.md`
-  under 6 KB. Keep every reference file under 25 KB.
+  under 8 KB, its rule index included. Keep every reference file under
+  25 KB.
 - Keep a fact inline in `SKILL.md` only when nearly every use needs it
   and it is under 500 bytes. Each extra file read costs the agent
   tokens.
@@ -44,15 +44,26 @@ metadata:
 - The description decides when an agent loads the skill. Write it as a
   trigger list: "Use when ..." with the concrete tasks, objects and
   symptoms that should load it, then "Not for ... (use `<skill>`)".
-  Name SQL objects, extensions and error symptoms an agent would see.
+- Lead with the problem in the words a developer would use, then the
+  terms of art. A request says "insert it if missing, otherwise update
+  it", not "upsert", and an agent matches the request to the
+  description. Name SQL objects, extensions and error symptoms an agent
+  would see after that.
 
 The body opens with one sentence on what the skill covers. Then:
 
 1. When to apply: a short list of tasks.
-2. A category table: priority, category and filename prefix. Priority
-   order ranks the categories.
-3. The topology legend (see below), in the same words in every skill.
-4. How to use: read the rule files for the task at hand, by prefix.
+2. The topology legend (see below), in the same words in every skill.
+3. How to use: find the task's rules in the index and read only those
+   files. Name a whole category only for a task that needs all of it,
+   such as every `ddl-` rule for a schema change on a cluster.
+4. `## Rules`: the generated rule index (see Rule Index below).
+
+A skill may add a workflow section for a job, such as reviewing a
+schema. A workflow names the rules it checks and the shape of the
+answer: a table with named columns, then what was checked. Asking for
+a named output changes what an agent does; adding more imperatives
+does not.
 
 ## Rule Files
 
@@ -95,9 +106,13 @@ Every rule declares what happens when an agent ignores it:
 
 ### Rule Index
 
-`references/_sections.md` is generated from the rules' frontmatter and
-the category table in `SKILL.md`. Run `make sections` after adding,
-renaming or retitling a rule. `make test` fails when an index is stale.
+The index sits in `SKILL.md` between the `rule-index` markers, so an
+agent sees every rule title without opening a second file. Its `###`
+headings, such as ``### Conflicts (`conflict-`)``, set the categories
+and their order; `scripts/gen_sections.py` fills in one line per rule
+from its frontmatter. To add a category, add its heading between the
+markers. Run `make sections` after adding, renaming or retitling a
+rule. `make test` fails when an index is stale.
 
 ### Topology
 

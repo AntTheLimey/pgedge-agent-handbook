@@ -369,7 +369,9 @@ class CheckRepoTest(unittest.TestCase):
 
     def test_big_skill_md(self) -> None:
         """A SKILL.md over its limit is reported."""
-        self.repo.add_skill("demo-skill", GOOD_SKILL + "x" * 6 * 1024)
+        self.repo.add_skill(
+            "demo-skill", GOOD_SKILL + "x" * check_repo.SKILL_MD_MAX
+        )
         self.assertProblem("over the", self.repo.problems())
 
     def test_good_links_and_fences(self) -> None:
