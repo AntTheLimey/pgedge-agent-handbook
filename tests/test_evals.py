@@ -4,7 +4,9 @@ import shutil
 import sys
 import tempfile
 import unittest
+from io import StringIO
 from pathlib import Path
+from typing import Any
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -51,35 +53,70 @@ class EvalCasesTest(unittest.TestCase):
 
 
 class RunEvalsTest(unittest.TestCase):
-    """Checks the runner builds a copy and passes arguments through."""
+    """Checks the runner builds a copy, cleans up and guards its flags."""
+
+    def run_main(
+        self, argv: list[str], effect: Any = None
+    ) -> tuple[int, list[str], dict[str, bool]]:
+        """Run main() with the eval mocked; record the build mid-run."""
+        root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, root)
+        seen: dict[str, bool] = {}
+        captured: list[str] = []
+
+        def fake_call(cmd: list[str]) -> int:
+            build = Path(cmd[3])
+            captured.extend(cmd)
+            seen["evals"] = (build / "evals").is_dir()
+            seen["skills"] = (build / "skills").is_dir()
+            if effect:
+                effect(Path(cmd[cmd.index("--json") + 1]))
+            return 3
+
+        with (
+            mock.patch.object(run_evals, "ROOT", root),
+            mock.patch.object(run_evals.subprocess, "call", fake_call),
+            mock.patch("sys.stdout", new=StringIO()),
+            mock.patch("sys.stderr", new=StringIO()),
+        ):
+            code = run_evals.main(argv)
+        return code, captured, seen
 
     def test_runs_against_a_copy(self) -> None:
-        """The plugin and cases are copied; the repo plugin is untouched."""
-        with mock.patch.object(
-            run_evals.subprocess, "call", return_value=0
-        ) as call:
-            self.assertEqual(run_evals.main(["--runs", "1"]), 0)
-        cmd = call.call_args.args[0]
-        build = Path(cmd[3])
-        self.addCleanup(shutil.rmtree, build.parent)
-        self.assertTrue((build / "evals").is_dir())
-        self.assertTrue((build / "skills").is_dir())
+        """The plugin and cases are copied, then the copy is removed."""
+        code, cmd, seen = self.run_main(["--runs", "1"])
+        self.assertEqual(code, 3)
+        self.assertTrue(seen["evals"] and seen["skills"])
+        self.assertFalse(Path(cmd[3]).exists())
         self.assertFalse((run_evals.PLUGIN / "evals").exists())
         self.assertIn("--runs", cmd)
+        self.assertIn("--keep-temp", cmd)
         self.assertEqual(
             cmd[cmd.index("--model") + 1], run_evals.DEFAULT_MODEL
         )
 
     def test_model_override(self) -> None:
         """A --model argument replaces the default model."""
-        with mock.patch.object(
-            run_evals.subprocess, "call", return_value=0
-        ) as call:
-            run_evals.main(["--model", "other"])
-        cmd = call.call_args.args[0]
-        self.addCleanup(shutil.rmtree, Path(cmd[3]).parent)
+        _, cmd, _ = self.run_main(["--model", "other"])
         self.assertEqual(cmd.count("--model"), 1)
         self.assertEqual(cmd[cmd.index("--model") + 1], "other")
+
+    def test_reserved_flags(self) -> None:
+        """Flags the runner sets itself are refused."""
+        for flag in (["--json", "x"], ["--output-dir=x"]):
+            with self.subTest(flag=flag):
+                code, cmd, _ = self.run_main(flag)
+                self.assertEqual((code, cmd), (2, []))
+
+    def test_metrics_failure_keeps_exit_code(self) -> None:
+        """A result the metrics cannot read leaves the eval's status."""
+
+        def bad_result(path: Path) -> None:
+            path.parent.mkdir(parents=True)
+            path.write_text("{}")
+
+        code, _, _ = self.run_main([], bad_result)
+        self.assertEqual(code, 3)
 
 
 if __name__ == "__main__":

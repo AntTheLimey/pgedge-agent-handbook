@@ -76,8 +76,12 @@ output. CI also fails if `make sections` changes any file.
   them differently.
 - `run_codex_evals.py` runs the cases through `codex exec`. The with
   arm has the skills in `.agents/skills`; the without arm has none, and
-  a without run that touches a skill file is flagged. A Claude judge
-  grades the final answer, `--votes` times per grader.
+  a without run whose tool calls reach a skill is flagged. A Claude
+  judge grades the final answer, `--votes` times per grader. Each run
+  is logged as it finishes; `--rederive DIR` recomputes costs,
+  indicators and the report from a finished run's session files.
+- Publish results only from committed code: `result.json` records the
+  commit that ran or re-derived it.
 
 ## Agents
 

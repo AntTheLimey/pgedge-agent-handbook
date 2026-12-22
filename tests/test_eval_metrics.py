@@ -116,6 +116,32 @@ class SummaryTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             eval_metrics.summarise([])
 
+    def test_runs_without_cost(self) -> None:
+        """Runs with no cost count toward the score, not the costs."""
+        missing = {"score": 0.0, "correct": False, "cost": None}
+        arm = eval_metrics.summarise([run(1.0, 100), missing])
+        self.assertEqual((arm["runs"], arm["costed"]), (2, 1))
+        self.assertEqual(arm["score"], 0.5)
+        self.assertEqual(arm["net"], 100)
+        self.assertIn("no cost data: x 1", eval_metrics.table({"x": arm}))
+        empty = eval_metrics.summarise([missing])
+        self.assertEqual(empty["net"], 0.0)
+
+    def test_uncertainty(self) -> None:
+        """Bootstrap over cases gives each estimate an interval."""
+        runs: list[dict[str, Any]] = []
+        for number in range(6):
+            for arm, score, net in (("with", 1.0, 150), ("without", 0.5, 100)):
+                runs.append(
+                    {"case": f"c{number}", "arm": arm} | run(score, net)
+                )
+        text = eval_metrics.uncertainty(runs, resamples=200)
+        self.assertIn("score +0.50 (+0.50 to +0.50)", text)
+        self.assertIn("net tokens +50%", text)
+        self.assertIn("net tokens per correct run n/a", text)
+        one_arm = [r for r in runs if r["arm"] == "with"]
+        self.assertIn("score n/a", eval_metrics.uncertainty(one_arm, 10))
+
     def test_scored_score_skips_indicators(self) -> None:
         """Unscored graders do not count toward the score."""
         graders = [
@@ -157,6 +183,33 @@ class ClaudeResultTest(unittest.TestCase):
         self.assertTrue((root / "out" / "traces" / "c1-with-0.jsonl").exists())
         metrics = json.loads((root / "out" / "metrics.json").read_text())
         self.assertEqual(metrics["summary"]["with"]["calls"], 1)
+
+    def test_missing_traces_have_no_cost(self) -> None:
+        """A run without a trace path, or whose trace is gone, is kept."""
+        root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, root)
+        graders = [{"passed": True}]
+        result: dict[str, Any] = {
+            "cases": [
+                {
+                    "name": "c1",
+                    "arms": {
+                        "with": [
+                            {"graders": graders},
+                            {"tracePath": str(root / "gone"), "graders": []},
+                        ],
+                        "without": [{"tracePath": None, "graders": graders}],
+                    },
+                }
+            ]
+        }
+        path = root / "result.json"
+        path.write_text(json.dumps(result))
+        arms = eval_metrics.claude_result(path)
+        self.assertEqual([r["cost"] for r in arms["with"]], [None, None])
+        with mock.patch("sys.stdout", new=StringIO()) as out:
+            self.assertEqual(eval_metrics.main([str(path)]), 0)
+        self.assertIn("bootstrap", out.getvalue())
 
     def test_main_needs_one_path(self) -> None:
         """Wrong arguments print usage and exit 2."""
