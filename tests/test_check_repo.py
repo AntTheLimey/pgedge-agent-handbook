@@ -287,6 +287,15 @@ class CheckRepoTest(unittest.TestCase):
                 "over 1024",
             ),
             (
+                "colon in unquoted description",
+                "demo-skill",
+                GOOD_SKILL.replace(
+                    "Use when writing Postgres schema.",
+                    "Use when writing Postgres: schema.",
+                ),
+                "not valid YAML unquoted",
+            ),
+            (
                 "version in skill",
                 "demo-skill",
                 GOOD_SKILL.replace("---\n\n", "version: 1.0.0\n---\n\n", 1),

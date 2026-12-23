@@ -236,6 +236,26 @@ def frontmatter(text: str) -> dict[str, str] | None:
     return None
 
 
+# Lenient loaders accept these in an unquoted value; the skills
+# installer's strict YAML parser skips the whole skill.
+PLAIN_UNSAFE_RE = re.compile(r": |:$| #|^[-?:,\[\]{}#&*!|>%@`]")
+
+
+def check_plain_values(rel: str, text: str, problems: list[str]) -> None:
+    """Flag unquoted frontmatter values that strict YAML rejects."""
+    for line in text.splitlines()[1:]:
+        if line.strip() == "---":
+            return
+        match = re.match(r"^([A-Za-z_][\w-]*):[ \t]*(.*)$", line)
+        if match:
+            value = match.group(2).rstrip()
+            if value[:1] not in ("'", '"') and PLAIN_UNSAFE_RE.search(value):
+                problems.append(
+                    f"{rel}: {match.group(1)} is not valid YAML unquoted, "
+                    'wrap it in "double quotes"'
+                )
+
+
 def check_skill_md(
     rel: str, text: str, dir_name: str, problems: list[str]
 ) -> None:
@@ -244,6 +264,7 @@ def check_skill_md(
     if fields is None:
         problems.append(f"{rel}: no YAML frontmatter")
         return
+    check_plain_values(rel, text, problems)
     name = fields.get("name", "")
     if name != dir_name:
         problems.append(f"{rel}: name {name!r} must match folder {dir_name!r}")
@@ -318,6 +339,7 @@ def check_rule_shape(rel: str, text: str, problems: list[str]) -> None:
     if fields is None:
         problems.append(f"{rel}: no YAML frontmatter")
         return
+    check_plain_values(rel, text, problems)
     if set(fields) != set(RULE_FIELDS):
         problems.append(
             f"{rel}: frontmatter must hold exactly {sorted(RULE_FIELDS)}, "
