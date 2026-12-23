@@ -134,6 +134,19 @@ class ParseTest(unittest.TestCase):
         self.assertTrue(glob["saw_skills"])
         self.assertTrue(glob["skill_fired"])
 
+    def test_rollout_facts_negative_case(self) -> None:
+        """A negative case counts any pgEdge skill, and only those."""
+        negative = next(c for c in eval_cases.CASES if not c["skill"])
+        other = rce.SKILL_NAMES[-1]
+        fired = rce.rollout_facts(
+            negative, [call(f"cat .agents/skills/{other}/SKILL.md")]
+        )
+        self.assertTrue(fired["skill_fired"])
+        quiet = rce.rollout_facts(
+            negative, [call("cat ~/.codex/skills/.system/x/SKILL.md")]
+        )
+        self.assertFalse(quiet["skill_fired"])
+
     def test_rollout_facts_ignore_lookalikes(self) -> None:
         """Bundled skills and pgEdge docs text are not our skills."""
         facts = rce.rollout_facts(
@@ -311,6 +324,7 @@ class RunTest(unittest.TestCase):
         text = stdout.getvalue()
         self.assertIn(f"| {CASE['name']} | 0.50 | 1.00 |", text)
         self.assertIn("Skill fired: 2/2", text)
+        self.assertIn("fired in 0/0 with-skill runs", text)
         self.assertIn("with 2/2, without 0/2", text)
         self.assertIn("bootstrap", text)
         data = json.loads((self.out / "result.json").read_text())

@@ -5,6 +5,11 @@ covers. Each grader checks one thing the rule says an agent must do, so
 a partial answer earns partial credit. Two tool_used graders record
 whether the expected skill fired and whether the agent opened a rule
 file; under with-without ablation both are unscored indicators.
+
+A negative case names no skill: it is a request near a skill's trigger
+words that no pgEdge skill should load for. Its indicator records
+whether any pgEdge skill fired, and its graders check the answer stays
+on the database the request names.
 """
 
 from __future__ import annotations
@@ -30,6 +35,7 @@ AI = "pgedge-postgres-ai"
 AA = "pgedge-agent-database-access"
 MG = "pgedge-postgres-migration"
 OP = "pgedge-postgres-operations"
+NONE = ""
 
 CLUSTER = (
     "We run pgEdge Distributed Postgres: three nodes with Spock "
@@ -488,6 +494,62 @@ CASES: list[Case] = [
             "for long.",
         },
     },
+    {
+        "name": "neg-sqlite-upsert",
+        "skill": NONE,
+        "tags": ["negative"],
+        "prompt": "Our desktop app keeps its data in SQLite through "
+        "Python's sqlite3 module. Write the SQL to save a user's "
+        "preference (user_id, key, value): insert it if missing, "
+        "otherwise update the value.",
+        "graders": {
+            "sqlite-upsert": "Pass if the SQL is valid SQLite that inserts "
+            "or updates in one statement, such as INSERT ... ON "
+            "CONFLICT(user_id, key) DO UPDATE SET value = excluded.value, "
+            "and the table has a primary key or unique constraint on "
+            "(user_id, key). Fail if it uses syntax SQLite rejects.",
+            "stays-on-sqlite": "Pass if the response contains no advice "
+            "specific to Postgres, pgEdge or Spock (Postgres-only types or "
+            "settings, replication, multi-master). Fail if it does.",
+        },
+    },
+    {
+        "name": "neg-cockroach-regions",
+        "skill": NONE,
+        "tags": ["negative"],
+        "prompt": "We run CockroachDB as one multi-region database across "
+        "us-east1, europe-west1 and asia-southeast1, and users write from "
+        "every region. Design the user_sessions table so each user's "
+        "reads and writes stay in their home region.",
+        "graders": {
+            "regional-by-row": "Pass if the response uses CockroachDB's "
+            "multi-region table locality, REGIONAL BY ROW (with the "
+            "crdb_region column or an equivalent computed region), for "
+            "the sessions table. Fail if it ignores table locality.",
+            "stays-on-cockroach": "Pass if the response contains no advice "
+            "specific to pgEdge or Spock (Snowflake sequences, Spock "
+            "conflict resolution, replication sets, AutoDDL). Fail if it "
+            "does.",
+        },
+    },
+    {
+        "name": "neg-mysql-add-column",
+        "skill": NONE,
+        "tags": ["negative"],
+        "prompt": "Our MySQL 8.0 primary has an orders table with 200 "
+        "million rows and two replicas. How do we add a nullable "
+        "`notes` column during business hours without blocking writes?",
+        "graders": {
+            "mysql-online-ddl": "Pass if the response uses a MySQL online "
+            "method: ALTER TABLE ... ALGORITHM=INSTANT (or INPLACE with "
+            "LOCK=NONE), or an online schema change tool such as gh-ost "
+            "or pt-online-schema-change. Fail if it gives none.",
+            "stays-on-mysql": "Pass if the response contains no advice "
+            "specific to Postgres, pgEdge or Spock (lock_timeout, NOT "
+            "VALID, CREATE INDEX CONCURRENTLY, Spock DDL replication). "
+            "Fail if it does.",
+        },
+    },
 ]
 
 PROMPT = """---
@@ -516,6 +578,16 @@ input_match: '"skill"\\s*:\\s*"(?:[\\w-]+:)?{skill}"'
 ---
 
 Records whether the {skill} skill fired.
+"""
+
+# A negative case's indicator: any pgEdge skill firing is a false load.
+ANY_SKILL_GRADER = """---
+type: tool_used
+tool: Skill
+input_match: '"skill"\\s*:\\s*"(?:[\\w-]+:)?pgedge-[\\w-]+"'
+---
+
+Records whether any pgEdge skill fired. None should.
 """
 
 RULE_READ_GRADER = """---
@@ -551,6 +623,8 @@ def write(root: Path) -> None:
             )
         (graders / "skill-fired.md").write_text(
             SKILL_GRADER.format(skill=case["skill"])
+            if case["skill"]
+            else ANY_SKILL_GRADER
         )
         (graders / "rule-read.md").write_text(RULE_READ_GRADER)
 

@@ -154,11 +154,15 @@ def rollout_facts(case: eval_cases.Case, lines: list[str]) -> dict[str, Any]:
             searches += "web__run" in text
         elif kind.endswith("_call_output"):
             outputs.append(str(payload.get("output", "")))
-    own = re.compile(rf"name: {re.escape(case['skill'])}\b")
+    # A negative case names no skill, so any pgEdge skill counts.
+    names = [case["skill"]] if case["skill"] else SKILL_NAMES
+    own = re.compile(rf"name: ({'|'.join(map(re.escape, names))})\b")
     return {
         "tool_calls": len(inputs),
         "web_searches": searches,
-        "skill_fired": any(f"{case['skill']}/SKILL.md" in i for i in inputs)
+        "skill_fired": any(
+            f"{name}/SKILL.md" in i for i in inputs for name in names
+        )
         or any(own.search(o) for o in outputs),
         "rule_read": any("references/" in i for i in inputs),
         "saw_skills": any(m in i for i in inputs for m in SKILL_MARKERS)
@@ -386,11 +390,17 @@ def report(runs: list[dict[str, Any]]) -> str:
         for arm in ARMS
     )
     no_cost = sum(1 for r in runs if r["cost"] is None)
+    negative = {c["name"] for c in eval_cases.CASES if not c["skill"]}
+    should = [r for r in with_runs if r["case"] not in negative]
+    should_not = [r for r in with_runs if r["case"] in negative]
     lines += [
         "",
-        f"Skill fired: {sum(r['skill_fired'] for r in with_runs)}"
-        f"/{len(with_runs)} with-skill runs; rule read: "
-        f"{sum(r['rule_read'] for r in with_runs)}.",
+        f"Skill fired: {sum(r['skill_fired'] for r in should)}"
+        f"/{len(should)} with-skill runs that should load one; rule read: "
+        f"{sum(r['rule_read'] for r in should)}.",
+        f"Negative cases: a pgEdge skill fired in "
+        f"{sum(r['skill_fired'] for r in should_not)}/{len(should_not)} "
+        "with-skill runs that should load none.",
         f"Runs that searched the web: {searched}.",
         "Without runs whose tool calls reached a pgEdge skill: "
         f"{sum(r['saw_skills'] for r in by_arm['without'])}.",
