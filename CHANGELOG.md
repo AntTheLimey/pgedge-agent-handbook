@@ -3,6 +3,15 @@
 Each release lists what changed for someone using the skills. The pull
 request holds the detail.
 
+## [Unreleased]
+
+### Fixed
+
+- `npx skills add` installs all six skills. It skipped
+  `pgedge-multi-master`, `pgedge-postgres-ai` and
+  `pgedge-postgres-operations`, whose descriptions were invalid YAML,
+  and installing one of them by name failed.
+
 ## [0.2.0] 2026-12-23
 
 ### Added

@@ -32,7 +32,7 @@ The frontmatter holds these fields and no others:
 ```yaml
 ---
 name: <skill-name>
-description: <one line, at most 1024 characters>
+description: "<one line, at most 1024 characters>"
 license: PostgreSQL
 metadata:
   author: pgEdge
@@ -41,6 +41,9 @@ metadata:
 
 - `name` matches the folder name, lowercase and hyphenated.
 - No `version` field. The plugin manifests carry the only version.
+- Wrap the description in double quotes. Unquoted, a colon or `#` next
+  to a space in it is invalid YAML, and the `skills` installer skips
+  the whole skill. `make check` rejects it.
 - The description decides when an agent loads the skill. Write it as a
   trigger list: "Use when ..." with the concrete tasks, objects and
   symptoms that should load it, then "Not for ... (use `<skill>`)".
