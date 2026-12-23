@@ -125,6 +125,36 @@ score the same in both arms, 16 of them 1.00.
   stop a without run from reading the repository; this check is the
   only guard.
 
+## Negative Cases of 2026-12-23 (v0.2.0 descriptions)
+
+Three requests sit next to the skills' trigger words but name another
+database, so no pgEdge skill should load:
+
+| Case | Request | Trigger words it shares |
+| --- | --- | --- |
+| `neg-sqlite-upsert` | Insert or update a preference row in SQLite | "insert it if missing" |
+| `neg-cockroach-regions` | Design a CockroachDB table written from three regions | more than one node or region |
+| `neg-mysql-add-column` | Add a column to a busy MySQL table without blocking writes | changing a live table without blocking it |
+
+3 runs per arm, Sonnet 5.5 as judge:
+
+| Harness | Score with, without | pgEdge skill fired | Gross tokens, with against without |
+| --- | --- | --- | --- |
+| Claude Sonnet 5.5 | 1.00, 1.00 | 0 of 9 runs | +17% (+16% to +18%) |
+| Codex, gpt-6.1-sol | 1.00, 1.00 | 0 of 9 runs | −16% (−33% to +7%) |
+
+- No skill loaded, and every answer stayed on the database the request
+  named. The broader 0.2.0 descriptions did not pull these requests in.
+- Under Claude, every run was one model call in both arms. The +17% is
+  the skill listing in the prompt, the fixed cost of installing the
+  skills.
+- Under Codex, two of three runs per arm searched the web, so token
+  counts vary more between runs than between arms. The interval
+  includes zero.
+- None in 9 runs still allows a false-load rate up to about 28% at 95%
+  confidence, and the runs of one case are not independent. More cases
+  would narrow it.
+
 ## Limits
 
 - The graders were written by the rule author, from the rules. They

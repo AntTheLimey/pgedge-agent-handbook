@@ -1,5 +1,6 @@
 """The eval suite is well formed and runs against a scratch copy."""
 
+import re
 import shutil
 import sys
 import tempfile
@@ -27,7 +28,10 @@ class EvalCasesTest(unittest.TestCase):
         self.assertEqual(len(names), len(set(names)))
         for case in eval_cases.CASES:
             with self.subTest(case=case["name"]):
-                self.assertTrue((SKILLS / case["skill"]).is_dir())
+                if case["skill"]:
+                    self.assertTrue((SKILLS / case["skill"]).is_dir())
+                else:
+                    self.assertEqual(case["tags"], ["negative"])
                 self.assertGreaterEqual(len(case["graders"]), 2)
                 self.assertNotIn("skill-fired", case["graders"])
                 self.assertNotIn("rule-read", case["graders"])
@@ -49,7 +53,22 @@ class EvalCasesTest(unittest.TestCase):
                 graders, sorted([*case["graders"], "skill-fired", "rule-read"])
             )
             skill = (case_dir / "graders" / "skill-fired.md").read_text()
-            self.assertIn(case["skill"], skill)
+            self.assertIn(case["skill"] or "any pgEdge skill", skill)
+
+    def test_negative_grader_matches_any_skill(self) -> None:
+        """The negative indicator matches a pgEdge skill, not others."""
+        pattern = re.search(
+            r"input_match: '(.*)'", eval_cases.ANY_SKILL_GRADER
+        )
+        assert pattern
+        regex = re.compile(pattern.group(1))
+        self.assertTrue(regex.search('"skill": "pgedge-multi-master"'))
+        self.assertTrue(
+            regex.search('"skill":"pgedge-postgres:pgedge-postgres-ai"')
+        )
+        self.assertFalse(regex.search('"skill": "pdf"'))
+        negatives = [c for c in eval_cases.CASES if not c["skill"]]
+        self.assertGreaterEqual(len(negatives), 2)
 
 
 class RunEvalsTest(unittest.TestCase):
