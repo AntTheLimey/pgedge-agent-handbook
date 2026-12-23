@@ -1,6 +1,6 @@
 # Lint and test tools for CI and local runs. The scripts themselves use
 # only the standard library.
-coverage==7.13.5
+coverage==7.16.2
 interrogate==1.7.0
-pyright==1.1.408
-ruff==0.15.7
+pyright==1.1.414
+ruff==0.17.7
