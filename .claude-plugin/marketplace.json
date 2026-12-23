@@ -12,7 +12,7 @@
                 "source": "git-subdir",
                 "url": "https://github.com/AntTheLimey/pgedge-agent-handbook.git",
                 "path": "plugins/pgedge-postgres",
-                "ref": "v0.1.0"
+                "ref": "v0.2.0"
             }
         }
     ]
