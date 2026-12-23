@@ -62,7 +62,7 @@ npx skills add AntTheLimey/pgedge-agent-handbook --skill pgedge-multi-master
 Pin a release by naming its tag:
 
 ```text
-npx skills add 'AntTheLimey/pgedge-agent-handbook#v0.2.0' --global
+npx skills add 'AntTheLimey/pgedge-agent-handbook#v0.2.1' --global
 ```
 
 In Claude Code, add the marketplace and install the plugin:
