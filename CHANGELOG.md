@@ -3,7 +3,7 @@
 Each release lists what changed for someone using the skills. The pull
 request holds the detail.
 
-## [Unreleased]
+## [0.2.1] 2026-12-23
 
 ### Fixed
 

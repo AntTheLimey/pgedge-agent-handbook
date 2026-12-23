@@ -1,7 +1,7 @@
 {
     "name": "pgedge-postgres",
     "description": "Postgres knowledge for coding agents from pgEdge: schema, query, migration and AI practice that holds on a single node and on a multi-master cluster.",
-    "version": "0.2.0",
+    "version": "0.2.1",
     "author": {
         "name": "pgEdge, Inc.",
         "url": "https://www.pgedge.com"
