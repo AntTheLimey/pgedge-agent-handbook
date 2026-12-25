@@ -3,4 +3,4 @@
 coverage==7.13.5
 interrogate==1.7.0
 pyright==1.1.408
-ruff==0.15.7
+ruff==0.17.8
